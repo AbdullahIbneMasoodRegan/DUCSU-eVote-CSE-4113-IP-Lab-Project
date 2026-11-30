@@ -9,14 +9,15 @@ import { requireRole, optionalAuth } from '../../core/middleware/auth.js';
 import { validate } from '../../core/middleware/validate.js';
 import { query, toCamel } from '../../core/db.js';
 import { forbidden, notFound } from '../../core/errors.js';
-import { calculateResults, getResultsData } from './index.js';
+import { calculateResults, getResultsData, resolveTie } from './index.js';
 import { getCurrent } from '../election/index.js';
 import audit from '../audit/index.js';
 
 const router = Router();
 
 /**
- * POST /api/results/calculate — Calculate vote tallies, winners and ties (FR-14)
+ * POST /api/results/calculate — Calculate vote tallies, winners and ties (FR-11 extension, FR-14)
+ * When the election has a public key, privateKeyPem is required to decrypt ballots in memory.
  */
 router.post(
   '/results/calculate',
@@ -25,13 +26,43 @@ router.post(
     body: z
       .object({
         electionId: z.number().int().optional(),
+        privateKeyPem: z.string().optional(),
       })
       .optional()
       .default({}),
   }),
   async (req, res) => {
-    const result = await calculateResults(req, req.body?.electionId);
+    const result = await calculateResults(req, {
+      electionId: req.body?.electionId,
+      privateKeyPem: req.body?.privateKeyPem,
+    });
     res.json({ data: result });
+  }
+);
+
+/**
+ * POST /api/results/resolve-tie — EC resolves a tie by picking a winner with a written note (FR-14)
+ */
+router.post(
+  '/results/resolve-tie',
+  requireRole('ec'),
+  validate({
+    body: z.object({
+      electionId: z.number().int().optional(),
+      positionId: z.number().int(),
+      winningCandidateId: z.number().int(),
+      note: z.string().trim().min(1, 'A written note is required to resolve a tie.'),
+    }),
+  }),
+  async (req, res) => {
+    const data = await resolveTie({
+      req,
+      electionId: req.body?.electionId,
+      positionId: req.body.positionId,
+      winningCandidateId: req.body.winningCandidateId,
+      note: req.body.note,
+    });
+    res.json({ data });
   }
 );
 

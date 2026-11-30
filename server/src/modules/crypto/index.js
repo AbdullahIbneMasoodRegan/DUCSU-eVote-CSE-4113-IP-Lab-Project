@@ -116,10 +116,13 @@ export async function getPublicKey(electionId, client = null) {
   return rows[0]?.public_key ?? null;
 }
 
+export const matchesKey = keyPairMatches;
+
 export const crypto = {
   encryptBallot,
   decryptBallot,
   keyPairMatches,
+  matchesKey,
   getPublicKey,
   fingerprint,
   parsePublicKey,

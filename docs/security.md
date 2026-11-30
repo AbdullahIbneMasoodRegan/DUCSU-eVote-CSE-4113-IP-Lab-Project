@@ -53,7 +53,7 @@ test exists and passes in CI.
       padded to a fixed size. The private key is generated in the EC's browser and never sent to the
       server; it is uploaded only at counting time and kept in memory. Tests: `tests/crypto/crypto.test.js`.
 - [ ] **M4 stores `encrypted_choices` and stops writing plain `ballot_choices`** (Phase 2, M4).
-- [ ] **M2 decrypts in memory at counting** (Phase 2, M2).
+- [x] **M2 decrypts in memory at counting** (Phase 2, M2).
 
 ## Secrets and operations
 

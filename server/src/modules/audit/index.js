@@ -61,9 +61,68 @@ export async function getLogs({ limit = 50, offset = 0, action = null } = {}) {
   };
 }
 
+/**
+ * Walks the cryptographic hash chain from Genesis to latest entry (FR-16).
+ * Reports whether the chain is valid, the number of records checked,
+ * and the first modified or missing entry if tampering is detected.
+ */
+export async function verifyChain(client = null) {
+  const q = client ? client.query.bind(client) : query;
+  const { rows } = await q(
+    'SELECT id, actor_type, actor_id, action, target, ip, prev_hash, hash FROM audit_log ORDER BY id ASC'
+  );
+
+  let prevHash = 'GENESIS';
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+
+    if (row.prev_hash !== prevHash) {
+      return {
+        valid: false,
+        checked: i,
+        checkedCount: i,
+        count: i,
+        firstBrokenId: row.id,
+        error: {
+          id: row.id,
+          reason: `Broken chain link at id ${row.id}: expected prev_hash ${prevHash}, got ${row.prev_hash}`,
+        },
+      };
+    }
+
+    const entryPayload = `${row.actor_type}|${row.actor_id ?? ''}|${row.action}|${row.target ?? ''}|${row.ip ?? ''}`;
+    const expectedHash = crypto.createHash('sha256').update(prevHash + entryPayload).digest('hex');
+
+    if (row.hash !== expectedHash) {
+      return {
+        valid: false,
+        checked: i,
+        checkedCount: i,
+        count: i,
+        firstBrokenId: row.id,
+        error: {
+          id: row.id,
+          reason: `Hash mismatch at id ${row.id}: record payload or hash was altered`,
+        },
+      };
+    }
+
+    prevHash = row.hash;
+  }
+
+  return {
+    valid: true,
+    checked: rows.length,
+    checkedCount: rows.length,
+    count: rows.length,
+  };
+}
+
 export const audit = {
   record,
   getLogs,
+  verifyChain,
 };
 
 export default audit;

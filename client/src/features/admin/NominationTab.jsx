@@ -6,6 +6,7 @@ import { api } from '../../app/api.js';
 export default function NominationTab() {
   const { t } = useTranslation('admin');
   const [nominations, setNominations] = useState([]);
+  const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 });
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
   const [error, setError] = useState(null);
@@ -20,8 +21,14 @@ export default function NominationTab() {
     setError(null);
     try {
       const url = statusFilter === 'all' ? '/admin/nominations' : `/admin/nominations?status=${statusFilter}`;
-      const data = await api.get(url);
+      const [data, statsData] = await Promise.all([
+        api.get(url),
+        api.get('/admin/nominations/stats').catch(() => null),
+      ]);
       setNominations(data || []);
+      if (statsData) {
+        setStats(statsData);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -87,6 +94,56 @@ export default function NominationTab() {
               <option value="rejected">{t('nominations.rejected')}</option>
             </select>
           </div>
+        </div>
+
+        {/* Nomination Statistics Overview (FR-06 polish) */}
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => setStatusFilter('all')}
+            className={`rounded-lg border p-3 text-left transition ${
+              statusFilter === 'all' ? 'border-brand-600 bg-brand-50/70 shadow-xs' : 'border-slate-200 bg-slate-50/60'
+            }`}
+          >
+            <span className="text-xs text-slate-500">{t('nominations.statTotal')}</span>
+            <p className="mt-1 font-mono text-xl font-bold text-slate-900">{stats.total}</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('pending')}
+            className={`rounded-lg border p-3 text-left transition ${
+              statusFilter === 'pending'
+                ? 'border-amber-500 bg-amber-50 shadow-xs'
+                : 'border-slate-200 bg-slate-50/60'
+            }`}
+          >
+            <span className="text-xs text-amber-700 font-medium">{t('nominations.statPending')}</span>
+            <p className="mt-1 font-mono text-xl font-bold text-amber-800">{stats.pending}</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('approved')}
+            className={`rounded-lg border p-3 text-left transition ${
+              statusFilter === 'approved'
+                ? 'border-emerald-500 bg-emerald-50 shadow-xs'
+                : 'border-slate-200 bg-slate-50/60'
+            }`}
+          >
+            <span className="text-xs text-emerald-700 font-medium">{t('nominations.statApproved')}</span>
+            <p className="mt-1 font-mono text-xl font-bold text-emerald-800">{stats.approved}</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('rejected')}
+            className={`rounded-lg border p-3 text-left transition ${
+              statusFilter === 'rejected'
+                ? 'border-red-500 bg-red-50 shadow-xs'
+                : 'border-slate-200 bg-slate-50/60'
+            }`}
+          >
+            <span className="text-xs text-red-600 font-medium">{t('nominations.statRejected')}</span>
+            <p className="mt-1 font-mono text-xl font-bold text-red-800">{stats.rejected}</p>
+          </button>
         </div>
 
         {error && <div className="mt-4 rounded bg-red-50 p-3 text-sm text-red-800">{error}</div>}

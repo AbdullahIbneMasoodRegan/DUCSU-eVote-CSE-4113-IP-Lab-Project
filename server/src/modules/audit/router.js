@@ -4,9 +4,18 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireRole } from '../../core/middleware/auth.js';
 import { validate } from '../../core/middleware/validate.js';
-import { getLogs } from './index.js';
+import { getLogs, verifyChain } from './index.js';
 
 const router = Router();
+
+router.get(
+  '/audit/verify',
+  requireRole('ec', 'observer'),
+  async (_req, res) => {
+    const result = await verifyChain();
+    res.json({ data: result });
+  }
+);
 
 router.get(
   '/audit',

@@ -21,7 +21,13 @@
     "nameEn": "English Title",
     "nameBn": "Bangla Title",
     "maxSelections": "Max Choices",
-    "candidatesCount": "Candidates (Approved / Pending)"
+    "candidatesCount": "Candidates (Approved / Pending)",
+    "timelineTitle": "Election Timeline",
+    "stageDraft": "Setup & Draft",
+    "stageNomination": "Nomination & Scrutiny",
+    "stageVoting": "Voting Open",
+    "stageClosed": "Voting Concluded",
+    "stagePublished": "Results Published"
   },
   "voters": {
     "title": "Voter Roster",
@@ -47,7 +53,12 @@
     "submitImport": "Process & Import Voters",
     "cancel": "Cancel",
     "reportSuccess": "Successfully imported {{count}} voters.",
-    "reportErrors": "{{count}} validation errors encountered."
+    "reportErrors": "{{count}} validation errors encountered.",
+    "hallBreakdown": "Voter Distribution by Hall",
+    "hallName": "Residential Hall",
+    "hallTotal": "Total Voters",
+    "hallEligible": "Eligible",
+    "hallVoted": "Voted"
   },
   "nominations": {
     "title": "Candidate Nomination Review",
@@ -68,7 +79,12 @@
     "reasonPlaceholder": "e.g., Incomplete documentation or eligibility criteria not fulfilled",
     "confirmReject": "Confirm Rejection",
     "independent": "Independent",
-    "noNominations": "No candidate nominations found under this filter."
+    "noNominations": "No candidate nominations found under this filter.",
+    "statsTitle": "Nomination Statistics",
+    "statTotal": "Total Nominations",
+    "statPending": "Pending Review",
+    "statApproved": "Approved",
+    "statRejected": "Rejected"
   },
   "results": {
     "title": "Vote Tally & Result Publication",
@@ -87,7 +103,17 @@
     "winner": "Winner",
     "tie": "Tie Detected",
     "votes": "Votes",
-    "noResultsYet": "Results have not been calculated yet. Click 'Calculate Election Results' after voting concludes."
+    "noResultsYet": "Results have not been calculated yet. Click 'Calculate Election Results' after voting concludes.",
+    "uploadPrivateKeyPrompt": "Upload EC Private Key File (.pem / .txt) to decrypt encrypted ballots in memory",
+    "privateKeyFile": "EC Private Key PEM",
+    "privateKeyRequired": "Private key file is required to calculate encrypted ballots.",
+    "flaggedTies": "Flagged Ties (EC Resolution Required)",
+    "selectWinner": "Select Winning Candidate",
+    "writtenNote": "Mandatory Written Note (Audit Recorded)",
+    "notePlaceholder": "e.g., Toss/lottery per DUCSU constitution rule 14(b) observed by all candidate agents",
+    "resolveTieBtn": "Resolve Tie",
+    "resolving": "Resolving...",
+    "tieResolvedSuccess": "Tie successfully resolved and recorded in audit log."
   },
   "audit": {
     "title": "Immutable Audit Log Trail",
@@ -98,6 +124,10 @@
     "ip": "IP Address",
     "timestamp": "Timestamp",
     "hash": "Verification Hash",
-    "prevHash": "Previous Hash"
+    "prevHash": "Previous Hash",
+    "verifyBtn": "Verify Hash Chain Integrity",
+    "verifying": "Verifying...",
+    "verifyOk": "✓ Hash chain intact: all {{count}} audit records verified successfully.",
+    "verifyBroken": "✕ Chain broken at record #{{id}}: {{reason}}"
   }
 }
