@@ -14,6 +14,10 @@ export default function AuditTab() {
   const [page, setPage] = useState(0);
   const limit = 50;
 
+  // Hash chain verification state (FR-16)
+  const [verifying, setVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState(null);
+
   async function loadAudit() {
     setLoading(true);
     setError(null);
@@ -33,6 +37,27 @@ export default function AuditTab() {
     }
   }
 
+  async function handleVerifyChain() {
+    setVerifying(true);
+    setVerifyResult(null);
+    try {
+      const res = await api.get('/audit/verify');
+      setVerifyResult({
+        ok: res?.valid,
+        checked: res?.checkedCount ?? res?.checked ?? 0,
+        firstBrokenId: res?.firstBrokenId ?? res?.error?.id,
+        reason: res?.error?.reason,
+      });
+    } catch (err) {
+      setVerifyResult({
+        ok: false,
+        reason: err.message,
+      });
+    } finally {
+      setVerifying(false);
+    }
+  }
+
   useEffect(() => {
     loadAudit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -46,20 +71,47 @@ export default function AuditTab() {
             <h2 className="text-lg font-bold text-slate-900">{t('audit.title')}</h2>
             <p className="mt-1 text-xs text-slate-600">{t('audit.subtitle')}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-600">Action:</span>
-            <input
-              type="text"
-              placeholder="Filter by action..."
-              value={actionFilter}
-              onChange={(e) => {
-                setActionFilter(e.target.value);
-                setPage(0);
-              }}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-brand-700 focus:outline-none focus:ring-1 focus:ring-brand-700"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleVerifyChain}
+              disabled={verifying}
+              className="rounded-md border border-brand-300 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 hover:bg-brand-100 disabled:opacity-50"
+            >
+              {verifying ? t('audit.verifying') : `🛡️ ${t('audit.verifyBtn')}`}
+            </button>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-slate-600">Action:</span>
+              <input
+                type="text"
+                placeholder="Filter by action..."
+                value={actionFilter}
+                onChange={(e) => {
+                  setActionFilter(e.target.value);
+                  setPage(0);
+                }}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-brand-700 focus:outline-none focus:ring-1 focus:ring-brand-700"
+              />
+            </div>
           </div>
         </div>
+
+        {/* Verification Result Banner (FR-16) */}
+        {verifyResult && (
+          <div
+            className={`mt-4 rounded-md p-3 text-xs font-semibold ${
+              verifyResult.ok
+                ? 'border border-emerald-300 bg-emerald-50 text-emerald-800'
+                : 'border border-red-300 bg-red-50 text-red-800'
+            }`}
+          >
+            {verifyResult.ok
+              ? t('audit.verifyOk', { count: verifyResult.checked })
+              : t('audit.verifyBroken', {
+                  id: verifyResult.firstBrokenId ?? '?',
+                  reason: verifyResult.reason || 'Cryptographic mismatch',
+                })}
+          </div>
+        )}
 
         {error && <div className="mt-4 rounded bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 

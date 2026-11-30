@@ -148,4 +148,127 @@ describe('Admin Dashboard (M2)', () => {
     expect(screen.getAllByText('50').length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText(/Consistency Verified/)).toBeInTheDocument();
   });
+
+  it('renders flagged ties and resolves tie with a written note (FR-14)', async () => {
+    const user = { type: 'admin', id: 1, role: 'ec', name: 'Commissioner' };
+    const calls = mockServer({
+      'GET /api/me': () => json(200, { data: { user } }),
+      'GET /api/admin/elections/current': () => json(200, { data: null }),
+      'GET /api/admin/positions': () => json(200, { data: [] }),
+      'GET /api/results': () =>
+        json(200, {
+          data: {
+            election: { id: 1, title: 'DUCSU 2026', resultsPublishedAt: null },
+            consistency: { totalBallots: 10, totalReceipts: 10, votersMarkedVoted: 10, isConsistent: true },
+            positions: [
+              {
+                positionId: 5,
+                nameEn: 'General Secretary',
+                nameBn: 'সাধারণ সম্পাদক',
+                displayOrder: 2,
+                maxSelections: 1,
+                candidates: [
+                  { candidateId: 101, name: 'Tied Candidate A', panelName: 'Panel Alpha', votes: 5, isWinner: false, tieFlag: true },
+                  { candidateId: 102, name: 'Tied Candidate B', panelName: 'Panel Beta', votes: 5, isWinner: false, tieFlag: true },
+                ],
+              },
+            ],
+          },
+        }),
+      'POST /api/results/resolve-tie': () =>
+        json(200, {
+          data: {
+            electionId: 1,
+            positionId: 5,
+            winningCandidateId: 101,
+            note: 'Toss observed by agents',
+          },
+        }),
+    });
+
+    renderAt('/admin');
+
+    const resultsTabBtn = await screen.findByText('Results & Tally');
+    fireEvent.click(resultsTabBtn);
+
+    // Verify flagged ties section
+    expect(await screen.findByText(/Flagged Ties/)).toBeInTheDocument();
+    expect(screen.getAllByText(/General Secretary/).length).toBeGreaterThanOrEqual(2);
+
+    // Select winner
+    const select = screen.getByRole('combobox');
+    fireEvent.change(select, { target: { value: '101' } });
+
+    // Enter note
+    const noteInput = screen.getByPlaceholderText(/DUCSU constitution rule/);
+    fireEvent.change(noteInput, { target: { value: 'Toss observed by agents' } });
+
+    // Click Resolve Tie
+    const resolveBtn = screen.getByRole('button', { name: /Resolve Tie/i });
+    fireEvent.click(resolveBtn);
+
+    await waitFor(() => {
+      const resolveCall = calls.find((c) => c.key === 'POST /api/results/resolve-tie');
+      expect(resolveCall).toBeDefined();
+      expect(resolveCall.body).toEqual({
+        electionId: 1,
+        positionId: 5,
+        winningCandidateId: 101,
+        note: 'Toss observed by agents',
+      });
+    });
+  });
+
+  it('runs hash chain integrity verification in Audit Log tab (FR-16)', async () => {
+    const user = { type: 'admin', id: 1, role: 'ec', name: 'Commissioner' };
+    const calls = mockServer({
+      'GET /api/me': () => json(200, { data: { user } }),
+      'GET /api/admin/elections/current': () => json(200, { data: null }),
+      'GET /api/admin/positions': () => json(200, { data: [] }),
+      'GET /api/audit?limit=50&offset=0': () =>
+        json(200, {
+          data: {
+            logs: [
+              {
+                id: 1,
+                actorType: 'admin',
+                actorId: 1,
+                action: 'CREATE_ELECTION',
+                target: 'election:1',
+                ip: '127.0.0.1',
+                createdAt: '2026-11-23T04:00:00.000Z',
+                prevHash: 'GENESIS',
+                hash: 'abc123hash',
+              },
+            ],
+            total: 1,
+          },
+        }),
+      'GET /api/audit/verify': () =>
+        json(200, {
+          data: {
+            valid: true,
+            checked: 42,
+            checkedCount: 42,
+            count: 42,
+          },
+        }),
+    });
+
+    renderAt('/admin');
+
+    const auditTabBtn = await screen.findByText('Audit Log');
+    fireEvent.click(auditTabBtn);
+
+    expect(await screen.findByText('CREATE_ELECTION')).toBeInTheDocument();
+
+    // Click Verify Integrity button
+    const verifyBtn = screen.getByRole('button', { name: /Verify Hash Chain Integrity/i });
+    fireEvent.click(verifyBtn);
+
+    await waitFor(() => {
+      expect(calls.some((c) => c.key === 'GET /api/audit/verify')).toBe(true);
+      expect(screen.getByText(/Hash chain intact/)).toBeInTheDocument();
+    });
+  });
 });

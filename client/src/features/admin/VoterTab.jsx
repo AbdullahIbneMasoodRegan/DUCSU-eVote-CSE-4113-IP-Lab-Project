@@ -7,6 +7,7 @@ export default function VoterTab() {
   const { t } = useTranslation('admin');
   const [voters, setVoters] = useState([]);
   const [total, setTotal] = useState(0);
+  const [byHall, setByHall] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -35,6 +36,7 @@ export default function VoterTab() {
       const res = await api.get(`/admin/voters?${params.toString()}`);
       setVoters(res.voters || []);
       setTotal(res.total || 0);
+      setByHall(res.byHall || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -149,6 +151,43 @@ export default function VoterTab() {
                 )}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Hall Distribution Overview (FR-04 polish) */}
+        {byHall.length > 0 && (
+          <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              {t('voters.hallBreakdown')}
+            </h3>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {byHall.map((h) => {
+                const isSelected = hall === h.hall;
+                return (
+                  <button
+                    key={h.hall}
+                    type="button"
+                    onClick={() => {
+                      setHall(isSelected ? '' : h.hall);
+                      setPage(0);
+                    }}
+                    className={`rounded-md border p-2.5 text-left transition ${
+                      isSelected
+                        ? 'border-brand-600 bg-brand-50 shadow-sm'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <p className="truncate text-xs font-bold text-slate-800" title={h.hall}>
+                      {h.hall}
+                    </p>
+                    <div className="mt-1 flex items-baseline justify-between text-[11px] text-slate-600">
+                      <span>Total: <strong className="font-semibold">{h.total}</strong></span>
+                      <span className="text-emerald-700">Eligible: {h.eligible}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 

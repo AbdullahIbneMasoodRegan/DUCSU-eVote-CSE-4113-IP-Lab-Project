@@ -16,3 +16,6 @@ issue screenshots/
 loadtest/voters.json
 loadtest/photo.jpg
 loadtest/results/
+
+# Local embedded database
+server/data/

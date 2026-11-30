@@ -292,15 +292,18 @@ router.get(
     paginationParams.push(offset);
     const offsetIdx = paginationParams.length;
 
-    const { rows } = await query(
-      `${sql}${whereClause} ORDER BY id ASC LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
-      paginationParams
-    );
+    const [voterRows, hallRows] = await Promise.all([
+      query(`${sql}${whereClause} ORDER BY id ASC LIMIT $${limitIdx} OFFSET $${offsetIdx}`, paginationParams),
+      query(
+        'SELECT hall, count(*)::int AS total, count(*) FILTER (WHERE eligible = true)::int AS eligible, count(*) FILTER (WHERE has_voted = true)::int AS voted FROM voters GROUP BY hall ORDER BY hall ASC'
+      ),
+    ]);
 
     res.json({
       data: {
-        voters: rowsToCamel(rows),
+        voters: rowsToCamel(voterRows.rows),
         total,
+        byHall: rowsToCamel(hallRows.rows),
         limit,
         offset,
       },
@@ -487,6 +490,24 @@ router.patch(
 // =====================================================================
 // Nomination Review (FR-06)
 // =====================================================================
+
+/**
+ * GET /api/admin/nominations/stats — Nomination statistics summary
+ */
+router.get(
+  '/admin/nominations/stats',
+  requireRole('ec', 'observer'),
+  async (_req, res) => {
+    const { rows } = await query(`
+      SELECT count(*)::int AS total,
+             count(*) FILTER (WHERE status = 'pending')::int AS pending,
+             count(*) FILTER (WHERE status = 'approved')::int AS approved,
+             count(*) FILTER (WHERE status = 'rejected')::int AS rejected
+      FROM candidates
+    `);
+    res.json({ data: rowsToCamel(rows)[0] ?? { total: 0, pending: 0, approved: 0, rejected: 0 } });
+  }
+);
 
 /**
  * GET /api/admin/nominations — List candidate nominations for review

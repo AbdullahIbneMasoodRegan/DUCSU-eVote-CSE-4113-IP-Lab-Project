@@ -1,13 +1,40 @@
 // M1 — PostgreSQL access. Raw parameterised SQL only; never build SQL by
 // string-concatenating user input.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import config from './config.js';
 
-export const pool = new pg.Pool({
-  connectionString: config.db.url,
-  ssl: config.db.ssl ? { rejectUnauthorized: false } : undefined,
-  max: config.isTest ? 5 : 10,
-});
+let poolInstance;
+let pgliteInstance = null;
+
+export async function getPgliteInstance() {
+  if (!pgliteInstance) {
+    const { PGlite } = await import('@electric-sql/pglite');
+    const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+    const dataDir = path.join(rootDir, 'server/data/pgdata');
+    fs.mkdirSync(dataDir, { recursive: true });
+    pgliteInstance = new PGlite(dataDir);
+  }
+  return pgliteInstance;
+}
+
+const isPglite = config.db.url?.includes('pglite') || process.env.USE_PGLITE === 'true';
+
+if (isPglite) {
+  const pglite = await getPgliteInstance();
+  const { createPgConfig } = await import('@electric-sql/pglite/node-postgres');
+  poolInstance = new pg.Pool(createPgConfig(pglite));
+} else {
+  poolInstance = new pg.Pool({
+    connectionString: config.db.url,
+    ssl: config.db.ssl ? { rejectUnauthorized: false } : undefined,
+    max: config.isTest ? 5 : 10,
+  });
+}
+
+export const pool = poolInstance;
 
 /** Run one query on the pool. */
 export function query(text, params) {

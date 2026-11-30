@@ -52,6 +52,44 @@ export default function ElectionTab() {
 
   const isLocked = election && new Date() >= new Date(election.startsAt);
 
+  const now = new Date();
+  const startsDate = election?.startsAt ? new Date(election.startsAt) : null;
+  const endsDate = election?.endsAt ? new Date(election.endsAt) : null;
+  const isResultsPublished = Boolean(election?.resultsPublishedAt);
+
+  const timelineSteps = [
+    {
+      key: 'draft',
+      label: t('election.stageDraft'),
+      state: election ? 'done' : 'active',
+      desc: 'Configuration',
+    },
+    {
+      key: 'nomination',
+      label: t('election.stageNomination'),
+      state: !election ? 'pending' : now < startsDate ? 'active' : 'done',
+      desc: startsDate ? `Until voting starts` : '—',
+    },
+    {
+      key: 'voting',
+      label: t('election.stageVoting'),
+      state: !startsDate ? 'pending' : now >= startsDate && now < endsDate ? 'active' : now >= endsDate ? 'done' : 'pending',
+      desc: startsDate ? formatDhakaTime(election.startsAt, { dateStyle: 'short', timeStyle: 'short' }) : '—',
+    },
+    {
+      key: 'closed',
+      label: t('election.stageClosed'),
+      state: !endsDate ? 'pending' : now >= endsDate && !isResultsPublished ? 'active' : isResultsPublished ? 'done' : 'pending',
+      desc: endsDate ? formatDhakaTime(election.endsAt, { dateStyle: 'short', timeStyle: 'short' }) : '—',
+    },
+    {
+      key: 'published',
+      label: t('election.stagePublished'),
+      state: isResultsPublished ? 'done' : 'pending',
+      desc: isResultsPublished ? formatDhakaTime(election.resultsPublishedAt, { dateStyle: 'short', timeStyle: 'short' }) : 'Awaiting publish',
+    },
+  ];
+
   async function handleSaveElection(e) {
     e.preventDefault();
     if (isLocked) return;
@@ -121,6 +159,55 @@ export default function ElectionTab() {
               ⚠️ {t('election.lockedNotice')}
             </div>
           )}
+        </div>
+
+        {/* Election Timeline View (FR-03 polish) */}
+        <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+            {t('election.timelineTitle')}
+          </h3>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-5">
+            {timelineSteps.map((step, idx) => (
+              <div
+                key={step.key}
+                className={`relative rounded-md border p-2.5 text-center transition ${
+                  step.state === 'active'
+                    ? 'border-brand-600 bg-brand-50/80 shadow-sm'
+                    : step.state === 'done'
+                    ? 'border-emerald-300 bg-emerald-50/60'
+                    : 'border-slate-200 bg-white text-slate-400'
+                }`}
+              >
+                <div className="flex items-center justify-center gap-1.5">
+                  <span
+                    className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${
+                      step.state === 'active'
+                        ? 'bg-brand-700 text-white'
+                        : step.state === 'done'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {step.state === 'done' ? '✓' : idx + 1}
+                  </span>
+                  <span
+                    className={`text-xs font-semibold ${
+                      step.state === 'active'
+                        ? 'text-brand-900 font-bold'
+                        : step.state === 'done'
+                        ? 'text-emerald-900'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500 truncate" title={step.desc}>
+                  {step.desc}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
 
         {error && (

@@ -379,17 +379,47 @@ Approve or reject a nomination. Rejection requires a mandatory reason. Audited.
 
 Paginated immutable audit log trail with cryptographic hash chaining (`prev_hash` + SHA-256).
 
-### `POST /api/results/calculate` — EC only (FR-14)
+### `GET /api/audit/verify` — EC / Observer (FR-16)
 
-Calculates vote tallies from `ballot_choices`, determines winners based on `max_selections`, flags ties, and verifies ballots == receipts == voters marked voted. Only executable after `ends_at`.
+Walks the cryptographic hash chain from Genesis to latest entry and checks tamper evidence.
+Returns `{ "data": { "valid": true, "checked": 120, "checkedCount": 120, "count": 120 } }` when valid, or
+`{ "data": { "valid": false, "firstBrokenId": 37, "checked": 36, "checkedCount": 36, "error": { "id": 37, "reason": "…" } } }` if an entry or prev_hash link is altered or missing.
+
+### `POST /api/results/calculate` — EC only (FR-11 extension, FR-14)
+
+Calculates vote tallies from `ballots.encrypted_choices` (in-memory decryption with `privateKeyPem`) or `ballot_choices`, determines winners based on `max_selections`, flags ties, and verifies ballots == receipts == voters marked voted. Only executable after `ends_at`.
+
+Body: `{ "electionId": 1, "privateKeyPem": "-----BEGIN PRIVATE KEY-----…" }` (private key required if `elections.public_key` is set). The key and decrypted ballots are kept in memory only; never written to disk or logs.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `PRIVATE_KEY_REQUIRED` | Election has public key but privateKeyPem was not provided |
+| 400 | `WRONG_KEY` | Private key does not match election public key |
+| 409 | `VOTING_STILL_OPEN` | Current time is before `ends_at` |
+
+### `POST /api/results/resolve-tie` — EC only (FR-14)
+
+Resolves a flagged tie between candidates. EC selects the winning candidate and provides a mandatory written note. Sets `is_winner = true` and clears `tie_flag`, audited as `TIE_RESOLVED` with the note.
+
+Body: `{ "electionId": 1, "positionId": 2, "winningCandidateId": 10, "note": "Lottery toss per DUCSU constitution rule 14(b)" }`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `NOTE_REQUIRED` | Note is missing or empty |
+| 404 | `CANDIDATE_NOT_FOUND` | Candidate not found in position results |
+| 409 | `NOT_A_TIE` | Candidate is not currently flagged in a tie |
 
 ### `POST /api/results/publish` — EC only (FR-14)
 
-Marks the election results published (`results_published_at = now()`).
+Marks the election results published (`results_published_at = now()`). Audited as `PUBLISH_RESULTS`.
 
 ### `GET /api/results` — Public when published, or EC / Observer (FR-14)
 
 Returns full election results by position, winner flags, ties, and cryptographic consistency metrics.
+
+### `GET /api/admin/nominations/stats` — EC / Observer (FR-06 polish)
+
+Summary counts of candidate nominations: `{ "data": { "total": 28, "pending": 2, "approved": 24, "rejected": 2 } }`.
 
 ## M3 — Candidates, panels, turnout and public pages
 
@@ -536,5 +566,79 @@ Also in the UI kit (`client/src/components/ui`): `Button`, `ButtonLink`, `Card`,
 
 ## M4 — Voting engine
 
-_Owner: M4. Routes under `/api/ballot/*`, `/api/vote`, `/api/receipts/*`, `/api/admin/photos/*`.
-To be written on Day 2._
+Owner: M4 · Folder: `server/src/modules/voting` · Tables: `ballots`, `ballot_choices`, `receipts`, `voter_photos`
+
+### `GET /api/ballot` — Voter / Candidate (FR-08)
+
+Returns the active election's positions and approved candidates in order. Only accessible while the election is open and the voter has not already voted.
+
+```json
+// 200
+{
+  "data": {
+    "election": { "id": 1, "title": "DUCSU Election 2026", "startsAt": "...", "endsAt": "..." },
+    "positions": [
+      {
+        "id": 1,
+        "nameEn": "Vice-President (VP)",
+        "nameBn": "সহ-সভাপতি (ভিপি)",
+        "displayOrder": 1,
+        "maxSelections": 1,
+        "candidates": [
+          { "id": 11, "name": "Amina Rahman", "hall": "...", "department": "...", "photoUrl": "...", "panel": { "id": 1, "name": "Ekota Panel" } }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### `POST /api/vote` — Voter / Candidate (FR-10, FR-11, FR-19)
+
+Casts the voter's encrypted choices along with a live camera JPEG photo in a single atomic transaction. Returns a cryptographic receipt code.
+
+```http
+Content-Type: multipart/form-data
+choices: [{"positionId": 1, "candidateIds": [11]}]
+photo: <binary image/jpeg data>
+```
+
+```json
+// 201
+{
+  "data": {
+    "receiptCode": "DU-7KQ4-M9XP"
+  }
+}
+```
+
+### `GET /api/receipts?q=` — Public (FR-12)
+
+Lists all issued receipt codes sorted alphabetically. Only accessible once voting has closed (`ends_at` passed). Supports filtering by prefix query `q`.
+
+```json
+// 200
+{
+  "data": {
+    "count": 1,
+    "codes": ["DU-7KQ4-M9XP"]
+  }
+}
+```
+
+### `GET /api/receipts/:code` — Public (FR-12)
+
+Checks if a specific receipt code exists in the database.
+
+```json
+// 200
+{
+  "data": {
+    "found": true
+  }
+}
+```
+
+### `GET /api/admin/photos/:voterId` — EC only (FR-19)
+
+Dispute viewer: retrieves a voter's verification photo. Access is strictly audited. Returns `image/jpeg`.

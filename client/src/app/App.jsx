@@ -16,6 +16,9 @@ import CandidateListPage from '../features/candidates/CandidateListPage.jsx'; //
 import CandidateProfilePage from '../features/candidates/CandidateProfilePage.jsx'; // M3
 import { PanelsPage, PanelDetailPage } from '../features/candidates/PanelsPage.jsx'; // M3
 import NominationPage from '../features/candidates/NominationPage.jsx'; // M3
+import VotingFlow from '../features/voting/VotingFlow.jsx'; // M4
+import ReceiptPage from '../features/receipts/ReceiptPage.jsx'; // M4
+import PublicReceiptsPage from '../features/receipts/PublicReceiptsPage.jsx'; // M4
 
 export const routerFuture = { v7_startTransition: true, v7_relativeSplatPath: true };
 
@@ -39,6 +42,7 @@ export function AppRoutes() {
         <Route path="candidates/:id" element={<CandidateProfilePage />} />
         <Route path="panels" element={<PanelsPage />} />
         <Route path="panels/:id" element={<PanelDetailPage />} />
+        <Route path="receipts" element={<PublicReceiptsPage />} />
 
         {/* M3 — a voter's own nomination, status and panel */}
         <Route
@@ -55,6 +59,22 @@ export function AppRoutes() {
         <Route path="admin/login" element={<AdminLoginPage />} />
 
         {/* M4 — voting (voters and candidates) */}
+        <Route
+          path="voter/vote"
+          element={
+            <RequireRole roles={['voter']}>
+              <VotingFlow />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="voter/receipt"
+          element={
+            <RequireRole roles={['voter']}>
+              <ReceiptPage />
+            </RequireRole>
+          }
+        />
         <Route
           path="voter/*"
           element={
