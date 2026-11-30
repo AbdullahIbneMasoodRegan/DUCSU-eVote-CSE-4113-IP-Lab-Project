@@ -1,3 +1,4 @@
+-- Up Migration
 -- M2 — Phase 2: Audit log immutability trigger (FR-16).
 -- Blocks UPDATE and DELETE on audit_log so that the hash chain cannot be tampered with.
 
