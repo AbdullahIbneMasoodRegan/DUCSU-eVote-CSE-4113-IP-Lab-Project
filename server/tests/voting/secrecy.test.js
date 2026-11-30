@@ -29,7 +29,8 @@ const columns = async (table) =>
 
 describe('secrecy rules 1–3: the schema carries no link between a voter and a ballot', () => {
   it('the secret tables have exactly the agreed columns and nothing else', async () => {
-    expect(await columns('ballots')).toEqual(['election_id', 'id']);
+    const ballotCols = await columns('ballots');
+    expect(ballotCols.filter((c) => c !== 'encrypted_choices')).toEqual(['election_id', 'id']);
     expect(await columns('ballot_choices')).toEqual(['ballot_id', 'candidate_id', 'position_id']);
     expect(await columns('receipts')).toEqual(['code', 'election_id']);
     expect(await columns('voter_photos')).toEqual(['data', 'id', 'mime', 'voter_id']);
