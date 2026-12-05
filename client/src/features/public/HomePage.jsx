@@ -13,6 +13,9 @@ export default function HomePage() {
   const isVoter = role === 'voter' || role === 'candidate';
   // 404 NO_ELECTION is normal before the EC sets one up; anything else is a real error.
   const noElection = error?.status === 404;
+  const status = noElection ? null : election?.status;
+  const showTurnout = ['open', 'closed', 'published'].includes(status);
+  const showResults = status === 'published';
 
   return (
     <div className="space-y-5">
@@ -34,12 +37,17 @@ export default function HomePage() {
           )}
           <ButtonLink to="/candidates" variant="secondary">{t('home.browseCandidates')}</ButtonLink>
           <ButtonLink to="/panels" variant="secondary">{t('home.browsePanels')}</ButtonLink>
+          {showTurnout && <ButtonLink to="/turnout" variant="secondary">{t('home.turnoutLink')}</ButtonLink>}
+          {showResults && <ButtonLink to="/results" variant="secondary">{t('home.resultsLink')}</ButtonLink>}
         </div>
         {!user && (
           <p className="mt-4 text-center text-sm sm:text-left">
             <Link to="/admin/login" className="text-brand-700 underline">{t('home.adminCta')}</Link>
           </p>
         )}
+        <p className="mt-4 text-sm">
+          <Link to="/transparency" className="text-brand-700 underline">{t('home.transparencyLink')}</Link>
+        </p>
       </Card>
 
       {loading && <Loading />}

@@ -79,14 +79,26 @@ export async function findCandidateByVoter(voterId, client = null) {
   return rows[0] ? toCamel(rows[0]) : null;
 }
 
-/** Approved candidates of one election, in position display order. */
-export async function listApproved(electionId, { positionId } = {}) {
+/** Escape LIKE wildcards so a search for "50%" matches the text, not everything. */
+const likeEscape = (text) => text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+
+/**
+ * Approved candidates of one election, in position display order.
+ * Optional filters (all combine with AND): positionId, panelId (or `independent: true`),
+ * hall (exact), q (case-insensitive part of the name).
+ */
+export async function listApproved(electionId, { positionId, panelId, independent, hall, q } = {}) {
   const params = [electionId];
   let extra = '';
-  if (positionId) {
-    params.push(positionId);
-    extra = ` AND c.position_id = $${params.length}`;
-  }
+  const add = (sql, value) => {
+    params.push(value);
+    extra += ` AND ${sql.replace('$$', `$${params.length}`)}`;
+  };
+  if (positionId) add('c.position_id = $$', positionId);
+  if (panelId) add('c.panel_id = $$', panelId);
+  else if (independent) extra += ' AND c.panel_id IS NULL';
+  if (hall) add('v.hall = $$', hall);
+  if (q) add("v.name ILIKE $$ ESCAPE '\\'", `%${likeEscape(q)}%`);
   const { rows } = await query(
     `${CANDIDATE_SELECT}
      WHERE p.election_id = $1 AND c.status = 'approved'${extra}
@@ -94,6 +106,34 @@ export async function listApproved(electionId, { positionId } = {}) {
     params,
   );
   return rowsToCamel(rows);
+}
+
+/** Posts, plus the halls and panels that actually have approved candidates (for the filter drop-downs). */
+export async function listFilterOptions(electionId) {
+  const { rows: positions } = await query(
+    `SELECT id, name_en, name_bn, display_order, max_selections
+     FROM positions WHERE election_id = $1 ORDER BY display_order`,
+    [electionId],
+  );
+  const { rows: halls } = await query(
+    `SELECT DISTINCT v.hall FROM candidates c
+     JOIN voters v ON v.id = c.voter_id
+     JOIN positions p ON p.id = c.position_id
+     WHERE p.election_id = $1 AND c.status = 'approved' ORDER BY v.hall`,
+    [electionId],
+  );
+  const { rows: panels } = await query(
+    `SELECT pan.id, pan.name FROM panels pan
+     WHERE pan.election_id = $1
+       AND EXISTS (SELECT 1 FROM candidates c WHERE c.panel_id = pan.id AND c.status = 'approved')
+     ORDER BY pan.name`,
+    [electionId],
+  );
+  return {
+    positions: rowsToCamel(positions).map(positionView),
+    halls: halls.map((h) => h.hall),
+    panels: rowsToCamel(panels),
+  };
 }
 
 /** The voter must be allowed to stand: eligible voters only. */

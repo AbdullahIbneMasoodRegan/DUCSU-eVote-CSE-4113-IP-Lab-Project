@@ -151,5 +151,61 @@
     "removeShort": "Remove"
   },
   "loadError": "Could not load this page. Please try again.",
-  "retry": "Try again"
+  "retry": "Try again",
+  "search": {
+    "title": "Find a candidate",
+    "name": "Search by name",
+    "namePlaceholder": "Type part of a name",
+    "position": "Post",
+    "panel": "Panel",
+    "hall": "Hall",
+    "allPositions": "All posts",
+    "allPanels": "All panels",
+    "independentOnly": "Independents only",
+    "allHalls": "All halls",
+    "clear": "Clear filters",
+    "found_one": "{{count}} candidate found",
+    "found_other": "{{count}} candidates found",
+    "noMatch": "No approved candidates match these filters.",
+    "updating": "Updating…"
+  },
+  "compare": {
+    "title": "Compare panels",
+    "intro": "See what two panels promise, issue by issue.",
+    "panelA": "First panel",
+    "panelB": "Second panel",
+    "choose": "Choose a panel…",
+    "pick": "Choose two different panels to compare.",
+    "issue": "Issue",
+    "noStance": "No stance published",
+    "link": "Compare panels",
+    "tooFew": "At least two panels are needed to compare.",
+    "noIssues": "Neither panel has published its stances yet.",
+    "notFound": "One of these panels could not be found.",
+    "same": "Choose two different panels.",
+    "loadError": "Could not load the comparison. Please try again."
+  },
+  "issues": {
+    "library": "Library",
+    "dining": "Dining and food",
+    "hall_facilities": "Hall facilities",
+    "transport": "Transport",
+    "safety": "Safety",
+    "academic": "Academic matters",
+    "jobs": "Jobs and careers",
+    "transparency": "Transparency and accountability",
+    "culture_sports": "Culture and sports",
+    "health": "Health services"
+  },
+  "panels2": {
+    "issuesHeading": "Stance on issues",
+    "noIssues": "This panel has not published its stances yet."
+  },
+  "issuesEditor": {
+    "heading": "Issues for comparison",
+    "hint": "Write a short stance for each issue you want voters to compare. Leave an issue empty to skip it.",
+    "save": "Save issues",
+    "saved": "Issues saved.",
+    "maxHint": "Up to {{max}} characters."
+  }
 }

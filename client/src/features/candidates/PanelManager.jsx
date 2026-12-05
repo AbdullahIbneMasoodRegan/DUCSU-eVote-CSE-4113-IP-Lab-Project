@@ -8,6 +8,7 @@ import { useFetch } from '../../components/ui/useFetch.js';
 import { api } from '../../app/api.js';
 import { errorMessage } from './format.js';
 import PhotoUploader from './PhotoUploader.jsx';
+import PanelIssuesEditor from './PanelIssuesEditor.jsx';
 
 function useAction(t, onChanged) {
   const [busy, setBusy] = useState(false);
@@ -132,6 +133,8 @@ function OwnPanel({ t, panelId, onChanged, selfCandidateId }) {
           ))}
         </ul>
       </div>
+
+      <PanelIssuesEditor t={t} panel={panel} onSaved={reload} />
 
       {notice && <Alert tone="success">{notice}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}

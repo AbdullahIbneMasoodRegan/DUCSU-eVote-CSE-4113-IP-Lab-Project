@@ -447,3 +447,157 @@ describe('Panels (FR-05)', () => {
     expect(res.body.error.code).toBe('ELECTION_LOCKED');
   });
 });
+
+// ---------------------------------------------------------------- Phase 2: search, filters, panel issues
+
+describe('Candidate search and filters (FR-07)', () => {
+  beforeEach(resetDb);
+
+  async function approvedCandidate({ name, hall, positionId, panelId = null }) {
+    const voter = await createVoter({ name, hall });
+    const { rows } = await query(
+      `INSERT INTO candidates (voter_id, position_id, panel_id, bio, manifesto, status)
+       VALUES ($1, $2, $3, 'bio', 'manifesto', 'approved') RETURNING id`,
+      [voter.id, positionId, panelId],
+    );
+    return rows[0].id;
+  }
+  const names = (res) => res.body.data.flatMap((g) => g.candidates.map((c) => c.name)).sort();
+
+  async function scene() {
+    const { electionId, positions } = await setupElection();
+    const { rows: p } = await query(
+      `INSERT INTO panels (election_id, name, created_by) VALUES ($1, 'Alpha', $2) RETURNING id`,
+      [electionId, (await createVoter()).id],
+    );
+    const alpha = p[0].id;
+    await approvedCandidate({ name: 'Rahim Uddin', hall: 'Hall A', positionId: positions[0], panelId: alpha });
+    await approvedCandidate({ name: 'Karima Begum', hall: 'Hall B', positionId: positions[1], panelId: alpha });
+    await approvedCandidate({ name: 'Rahima Khatun', hall: 'Hall A', positionId: positions[1] });
+    // pending candidates must never appear in search results
+    const pendingVoter = await createVoter({ name: 'Rahat Pending', hall: 'Hall A' });
+    await query(
+      `INSERT INTO candidates (voter_id, position_id, bio, manifesto) VALUES ($1, $2, 'b', 'm')`,
+      [pendingVoter.id, positions[0]],
+    );
+    return { positions, alpha };
+  }
+
+  it('searches by part of the name, ignoring case, approved candidates only', async () => {
+    await scene();
+    expect(names(await api().get('/api/candidates?q=rahim').expect(200))).toEqual(['Rahim Uddin', 'Rahima Khatun']);
+    expect(names(await api().get('/api/candidates?q=BEGUM').expect(200))).toEqual(['Karima Begum']);
+    expect(names(await api().get('/api/candidates?q=Pending').expect(200))).toEqual([]);
+  });
+
+  it('treats % and _ in the search as plain text', async () => {
+    await scene();
+    expect(names(await api().get('/api/candidates?q=%25').expect(200))).toEqual([]);
+    expect(names(await api().get('/api/candidates?q=_').expect(200))).toEqual([]);
+  });
+
+  it('filters by hall, position and panel, and combines them', async () => {
+    const { positions, alpha } = await scene();
+    expect(names(await api().get('/api/candidates?hall=Hall%20A').expect(200))).toEqual(['Rahim Uddin', 'Rahima Khatun']);
+    expect(names(await api().get(`/api/candidates?panelId=${alpha}`).expect(200))).toEqual(['Karima Begum', 'Rahim Uddin']);
+    expect(names(await api().get('/api/candidates?panelId=independent').expect(200))).toEqual(['Rahima Khatun']);
+    expect(names(await api().get(`/api/candidates?positionId=${positions[1]}&hall=Hall%20A`).expect(200))).toEqual(['Rahima Khatun']);
+    expect(names(await api().get(`/api/candidates?panelId=${alpha}&hall=Hall%20B&q=kari`).expect(200))).toEqual(['Karima Begum']);
+  });
+
+  it('rejects bad filter values', async () => {
+    await scene();
+    await api().get('/api/candidates?panelId=abc').expect(400);
+    await api().get(`/api/candidates?q=${'x'.repeat(81)}`).expect(400);
+  });
+
+  it('lists only halls and panels that have approved candidates', async () => {
+    await scene();
+    const res = await api().get('/api/candidates/filters').expect(200);
+    expect(res.body.data.positions.map((p) => p.nameEn)).toEqual(['VP', 'GS', 'AGS']);
+    expect(res.body.data.halls).toEqual(['Hall A', 'Hall B']);
+    expect(res.body.data.panels.map((p) => p.name)).toEqual(['Alpha']);
+  });
+});
+
+describe('Panel issues and comparison (FR-07)', () => {
+  beforeEach(resetDb);
+
+  async function twoPanels() {
+    const { positions } = await setupElection();
+    const make = async (name, pos) => {
+      const ctx = await voterAgent();
+      await ctx.ag.post('/api/nominations').send(nomination(pos)).expect(201);
+      const res = await ctx.ag.post('/api/panels').send({ name }).expect(201);
+      return { ...ctx, id: res.body.data.id };
+    };
+    return { a: await make('Alpha', positions[0]), b: await make('Beta', positions[1]), positions };
+  }
+
+  it('lets the creator save issue stances, replacing the previous list', async () => {
+    const { a } = await twoPanels();
+    const keys = await api().get('/api/panels/issue-keys').expect(200);
+    expect(keys.body.data.issueKeys).toContain('library');
+
+    await a.ag
+      .put(`/api/panels/${a.id}/issues`)
+      .send({ issues: [{ issueKey: 'library', stance: 'Open late' }, { issueKey: 'safety', stance: 'More lights' }] })
+      .expect(200);
+    const res = await a.ag
+      .put(`/api/panels/${a.id}/issues`)
+      .send({ issues: [{ issueKey: 'safety', stance: 'Help desk' }] })
+      .expect(200);
+    expect(res.body.data.issues).toEqual([{ issueKey: 'safety', stance: 'Help desk' }]);
+
+    const detail = await api().get(`/api/panels/${a.id}`).expect(200);
+    expect(detail.body.data.issues).toEqual([{ issueKey: 'safety', stance: 'Help desk' }]);
+  });
+
+  it('validates issues: known keys, no duplicates, non-empty, max length', async () => {
+    const { a } = await twoPanels();
+    const put = (issues) => a.ag.put(`/api/panels/${a.id}/issues`).send({ issues });
+    await put([{ issueKey: 'not_an_issue', stance: 'x' }]).expect(400);
+    await put([{ issueKey: 'library', stance: 'x' }, { issueKey: 'library', stance: 'y' }]).expect(400);
+    await put([{ issueKey: 'library', stance: '   ' }]).expect(400);
+    await put([{ issueKey: 'library', stance: 'x'.repeat(601) }]).expect(400);
+  });
+
+  it('only the panel creator can edit issues, and only before voting starts', async () => {
+    const { a, b } = await twoPanels();
+    const body = { issues: [{ issueKey: 'library', stance: 'x' }] };
+    await api().put(`/api/panels/${a.id}/issues`).send(body).expect(401);
+    const res = await b.ag.put(`/api/panels/${a.id}/issues`).send(body).expect(403);
+    expect(res.body.error.code).toBe('NOT_PANEL_CREATOR');
+    await query("UPDATE elections SET starts_at = now() - interval '1 minute'");
+    const locked = await a.ag.put(`/api/panels/${a.id}/issues`).send(body).expect(409);
+    expect(locked.body.error.code).toBe('ELECTION_LOCKED');
+  });
+
+  it('compares two panels issue by issue, publicly', async () => {
+    const { a, b } = await twoPanels();
+    await a.ag
+      .put(`/api/panels/${a.id}/issues`)
+      .send({ issues: [{ issueKey: 'safety', stance: 'A safety' }, { issueKey: 'library', stance: 'A library' }] })
+      .expect(200);
+    await b.ag
+      .put(`/api/panels/${b.id}/issues`)
+      .send({ issues: [{ issueKey: 'library', stance: 'B library' }, { issueKey: 'jobs', stance: 'B jobs' }] })
+      .expect(200);
+
+    const res = await api().get(`/api/panels/compare?a=${a.id}&b=${b.id}`).expect(200);
+    expect(res.body.data.panels.map((p) => p.name)).toEqual(['Alpha', 'Beta']);
+    expect(res.body.data.issues).toEqual([
+      { issueKey: 'library', stanceA: 'A library', stanceB: 'B library' },
+      { issueKey: 'safety', stanceA: 'A safety', stanceB: null },
+      { issueKey: 'jobs', stanceA: null, stanceB: 'B jobs' },
+    ]);
+  });
+
+  it('rejects comparing a panel with itself, unknown panels and missing parameters', async () => {
+    const { a } = await twoPanels();
+    const same = await api().get(`/api/panels/compare?a=${a.id}&b=${a.id}`).expect(400);
+    expect(same.body.error.code).toBe('SAME_PANEL');
+    await api().get(`/api/panels/compare?a=${a.id}&b=999999`).expect(404);
+    await api().get(`/api/panels/compare?a=${a.id}`).expect(400);
+  });
+});
