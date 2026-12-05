@@ -30,6 +30,22 @@ const INDEPENDENTS = [
   [19, 51], [20, 52], [21, 53], [22, 54], [23, 55],
 ];
 
+// Dummy campaign issues for panel comparison (FR-07). Keys match server/src/modules/candidates/issues.js.
+const ISSUES = {
+  'Ekota Panel': {
+    library: 'Keep every faculty library open until midnight during exams.',
+    dining: 'Publish a weekly dining-hall menu and price list, with a student review committee.',
+    safety: 'Install lighting and a help desk near every residential hall.',
+    transparency: 'Report union spending to students every quarter.',
+  },
+  'Progoti Panel': {
+    library: 'Open a 24-hour study room in the central library.',
+    transport: 'Add early-morning and late-evening campus bus trips.',
+    safety: 'Create a student safety app with a 24-hour reporting line.',
+    jobs: 'Run a career fair and an alumni mentorship programme every year.',
+  },
+};
+
 const regNo = (n) => `2021-415-${String(n).padStart(3, '0')}`;
 
 export default async function seed({ query, withTransaction }) {
@@ -92,6 +108,20 @@ export default async function seed({ query, withTransaction }) {
           panelId,
           `Student leader and member of ${panel.name}. Demo profile for testing.`,
           `${panel.manifesto} (Candidate statement: demo data only.)`,
+        );
+      }
+    }
+
+    for (const panel of PANELS) {
+      const { rows } = await client.query(
+        'SELECT id FROM panels WHERE election_id = $1 AND name = $2',
+        [electionId, panel.name],
+      );
+      for (const [issueKey, stance] of Object.entries(ISSUES[panel.name] ?? {})) {
+        await client.query(
+          `INSERT INTO panel_issues (panel_id, issue_key, stance) VALUES ($1, $2, $3)
+           ON CONFLICT (panel_id, issue_key) DO NOTHING`,
+          [rows[0].id, issueKey, stance],
         );
       }
     }

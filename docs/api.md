@@ -423,7 +423,7 @@ Summary counts of candidate nominations: `{ "data": { "total": 28, "pending": 2,
 
 ## M3 — Candidates, panels, turnout and public pages
 
-Owner: M3 · Folders: `server/src/modules/candidates` (turnout arrives in Phase 2) · Tables: `candidates`,
+Owner: M3 · Folders: `server/src/modules/candidates`, `server/src/modules/turnout` · Tables: `candidates`,
 `panels`, `panel_issues`, `files`
 
 All mutating routes call `election.assertEditable()`: once `starts_at` passes they return
@@ -489,7 +489,21 @@ The previous photo is deleted. A rejected nomination goes back to `pending`.
 ### `GET /api/candidates` — public (FR-07)
 
 Approved candidates only, grouped by post in ballot order. Posts with no candidates are included.
-Optional filters: `positionId`, `panelId`.
+Optional query filters, combined with AND (send only the ones you need):
+
+| Param | Meaning |
+|---|---|
+| `positionId` | one post |
+| `panelId` | a panel id, or the literal `independent` for candidates with no panel |
+| `hall` | exact hall name |
+| `q` | name search, case-insensitive substring (max 80 chars; `%` and `_` are matched literally) |
+
+Invalid values return `400 VALIDATION_ERROR`. With a filter active, the response still lists every post (empty ones have `candidates: []`).
+
+### `GET /api/candidates/filters` — public (FR-07)
+
+Options for the search form: `{ positions: [Position], halls: ["…"], panels: [{ id, name }] }`. Halls and panels are only
+those that have at least one approved candidate.
 
 ```json
 { "data": [ { "position": { … }, "candidates": [ /* Candidate */ ] } ] }
@@ -516,7 +530,7 @@ pending one). `404 FILE_NOT_FOUND` when there is no photo or the viewer may not 
 
 ### `GET /api/panels/:id` — public
 
-Panel + `members: [{ id, name, hall, department, photoUrl, position }]` (approved only). The panel creator, EC and
+Panel + `issues: [{ issueKey, stance }]` + `members: [{ id, name, hall, department, photoUrl, position }]` (approved only). The panel creator, EC and
 Observer also get unapproved members with a `status` field. The creator additionally gets `isCreator: true` and `totalMembers`.
 
 ### `GET /api/panels/:id/logo` — public
@@ -548,9 +562,50 @@ Leave the current panel and stand as an independent. `400 NOT_IN_PANEL`.
 
 Remove a member from the panel (they become independent). The creator cannot remove themselves.
 
-### Not built yet (Phase 2)
+### `GET /api/panels/issue-keys` — public
 
-`/api/turnout/*`, candidate search, panel comparison (`panel_issues`), results page.
+`{ "issueKeys": ["library","dining","hall_facilities","transport","safety","academic","jobs","transparency","culture_sports","health"], "stanceMax": 600 }`.
+The client translates each key (`candidates:issues.<key>`).
+
+### `GET /api/panels/compare?a=<id>&b=<id>` — public (FR-07)
+
+```json
+{ "data": { "panels": [ { "id": 1, "name": "…" }, { "id": 2, "name": "…" } ],
+            "issues": [ { "issueKey": "library", "stanceA": "…" | null, "stanceB": "…" | null } ] } }
+```
+
+Only issues that at least one of the two panels has published are listed. Errors: `400 VALIDATION_ERROR` (missing/invalid
+param), `400 SAME_PANEL`, `404 PANEL_NOT_FOUND`.
+
+### `PUT /api/panels/:id/issues` — panel creator (FR-07)
+
+Body `{ "issues": [ { "issueKey": "library", "stance": "…" } ] }`. Replaces the panel's whole issue list in one transaction
+(an empty array clears it). Unknown/duplicate keys or stances over 600 characters → `400 VALIDATION_ERROR`. Non-creator →
+`403`. After voting starts → `409 ELECTION_LOCKED`. Uses the existing `panel_issues` table (no new migration).
+
+### `GET /api/turnout` — public (FR-13)
+
+Live turnout, computed from the `voters` table only (eligible voters; `has_voted`). It never reads ballots or candidate
+counts, and sends `Cache-Control: no-store`. The public page `/turnout` refreshes it every 10 seconds.
+
+```json
+{ "data": { "electionStatus": "open", "registered": 200, "total": 200, "voted": 36, "votesCast": 36, "turnoutPercent": 18,
+            "byHall": [ { "hall": "Jagannath Hall", "registered": 40, "total": 40, "voted": 9, "turnoutPercent": 22.5 } ],
+            "updatedAt": "2026-12-05T07:35:18.464Z" } }
+```
+
+`total` and `votesCast` repeat `registered` and `voted` for the observer dashboard (M1), which reads `total/voted/byHall`.
+Percentages have one decimal and are `0` when nobody is registered.
+
+### Public pages (client)
+
+| Path | What it shows |
+|---|---|
+| `/turnout` | live turnout, 10-second refresh, pauses while the tab is hidden (FR-13) |
+| `/results` | one bar chart per post, winners marked, tie notes, ballots/receipts/voted consistency line. Reads `GET /api/results`; before publication it shows a "not published yet" message (FR-14) |
+| `/transparency` | "How your vote stays secret", English and Bangla, with the GitHub link (FR-18) |
+| `/candidates` | search by name + post/panel/hall filters |
+| `/panels/compare?a=&b=` | two panels side by side, issue by issue |
 
 ### For M4 — `<CandidateProfile>`
 

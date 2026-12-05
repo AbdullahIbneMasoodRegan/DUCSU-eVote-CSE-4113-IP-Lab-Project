@@ -23,6 +23,7 @@ import { query, withTransaction, toCamel, rowsToCamel } from '../../core/db.js';
 import { badRequest, conflict, forbidden, notFound } from '../../core/errors.js';
 import { assertEditable } from '../election/index.js';
 import { rawImage, reencodeImage } from './images.js';
+import { ISSUE_KEYS, STANCE_MAX } from './issues.js';
 import {
   BIO_MAX,
   MANIFESTO_MAX,
@@ -34,6 +35,7 @@ import {
   findCandidateByVoter,
   findPanel,
   listApproved,
+  listFilterOptions,
   logoUrl,
   positionView,
   reopenIfRejected,
@@ -235,16 +237,29 @@ router.put('/nominations/me/photo', requireRole('voter'), rawImage, async (req, 
 
 router.get(
   '/candidates',
-  validate({ query: z.object({ positionId: id.optional(), panelId: id.optional() }) }),
+  validate({
+    query: z.object({
+      positionId: id.optional(),
+      panelId: z.union([id, z.literal('independent')]).optional(),
+      hall: z.string().trim().min(1).max(100).optional(),
+      q: z.string().trim().min(1).max(80).optional(),
+    }),
+  }),
   async (req, res) => {
     const election = await requireElection();
+    const { positionId, panelId, hall, q } = req.query;
     const { rows: positions } = await query(
       `SELECT id, name_en, name_bn, display_order, max_selections
        FROM positions WHERE election_id = $1 ORDER BY display_order`,
       [election.id],
     );
-    let approved = await listApproved(election.id, { positionId: req.query.positionId });
-    if (req.query.panelId) approved = approved.filter((c) => c.panelId === req.query.panelId);
+    const approved = await listApproved(election.id, {
+      positionId,
+      panelId: typeof panelId === 'number' ? panelId : undefined,
+      independent: panelId === 'independent',
+      hall,
+      q,
+    });
 
     const byPosition = new Map();
     for (const c of approved) {
@@ -252,11 +267,17 @@ router.get(
       byPosition.get(c.positionId).push(candidateView(c));
     }
     const data = rowsToCamel(positions)
-      .filter((p) => !req.query.positionId || p.id === req.query.positionId)
+      .filter((p) => !positionId || p.id === positionId)
       .map((p) => ({ position: positionView(p), candidates: byPosition.get(p.id) ?? [] }));
     res.json({ data });
   },
 );
+
+/** Drop-down options for the search page. Declared before /candidates/:id so "filters" is not read as an id. */
+router.get('/candidates/filters', async (_req, res) => {
+  const election = await requireElection();
+  res.json({ data: await listFilterOptions(election.id) });
+});
 
 /** May this viewer see a candidate who is not approved yet? Owner and EC/Observer only. */
 function canSeeUnapproved(user, candidate) {
@@ -333,6 +354,57 @@ router.get('/panels', async (req, res) => {
   res.json({ data: rowsToCamel(rows).map((r) => panelView(r)) });
 });
 
+// ---- panel issues and comparison (FR-07). Declared before /panels/:id.
+
+router.get('/panels/issue-keys', (_req, res) => {
+  res.json({ data: { issueKeys: ISSUE_KEYS, stanceMax: STANCE_MAX } });
+});
+
+async function loadIssues(panelId) {
+  const { rows } = await query(
+    'SELECT issue_key, stance FROM panel_issues WHERE panel_id = $1',
+    [panelId],
+  );
+  const byKey = new Map(rows.map((r) => [r.issue_key, r.stance]));
+  // Stable order: the fixed list first, then anything unknown (should not exist).
+  return [...ISSUE_KEYS, ...[...byKey.keys()].filter((k) => !ISSUE_KEYS.includes(k))]
+    .filter((k) => byKey.has(k))
+    .map((issueKey) => ({ issueKey, stance: byKey.get(issueKey) }));
+}
+
+router.get(
+  '/panels/compare',
+  validate({ query: z.object({ a: id, b: id }) }),
+  async (req, res) => {
+    const election = await requireElection();
+    const { a, b } = req.query;
+    if (a === b) throw badRequest('SAME_PANEL', 'Choose two different panels to compare.');
+    const [{ rows: ra }, { rows: rb }] = await Promise.all(
+      [a, b].map((pid) =>
+        query(`${PANEL_SELECT} WHERE pan.id = $1 AND pan.election_id = $2`, [pid, election.id]),
+      ),
+    );
+    if (!ra[0] || !rb[0]) throw notFound('PANEL_NOT_FOUND', 'Panel not found.');
+    const [pa, pb] = [toCamel(ra[0]), toCamel(rb[0])];
+    const [ia, ib] = await Promise.all([loadIssues(a), loadIssues(b)]);
+    const stanceA = new Map(ia.map((i) => [i.issueKey, i.stance]));
+    const stanceB = new Map(ib.map((i) => [i.issueKey, i.stance]));
+    const keys = [...ISSUE_KEYS, ...[...stanceA.keys(), ...stanceB.keys()]].filter(
+      (k, i, all) => all.indexOf(k) === i && (stanceA.has(k) || stanceB.has(k)),
+    );
+    res.json({
+      data: {
+        panels: [panelView(pa), panelView(pb)],
+        issues: keys.map((issueKey) => ({
+          issueKey,
+          stanceA: stanceA.get(issueKey) ?? null,
+          stanceB: stanceB.get(issueKey) ?? null,
+        })),
+      },
+    });
+  },
+);
+
 router.get(
   '/panels/:id',
   optionalAuth,
@@ -364,6 +436,7 @@ router.get(
     res.json({
       data: {
         ...panelView(panel, { owner }),
+        issues: await loadIssues(panel.id),
         members: rowsToCamel(members.rows).map((m) => ({
           id: m.id,
           name: m.name,
@@ -504,6 +577,37 @@ router.put(
     });
     const { rows } = await query(`${PANEL_SELECT} WHERE pan.id = $1`, [panel.id]);
     res.json({ data: panelView(toCamel(rows[0]), { owner: true }) });
+  },
+);
+
+/** Replace the panel's issue stances (creator only). Empty list clears them. */
+router.put(
+  '/panels/:id/issues',
+  requireRole('voter'),
+  validate({
+    params: z.object({ id }),
+    body: z.object({
+      issues: z
+        .array(z.object({ issueKey: z.enum(ISSUE_KEYS), stance: text(STANCE_MAX) }))
+        .max(ISSUE_KEYS.length)
+        .refine((list) => new Set(list.map((i) => i.issueKey)).size === list.length, {
+          message: 'Each issue can appear only once.',
+        }),
+    }),
+  }),
+  async (req, res) => {
+    const panel = await requireCreator(req);
+    await assertEditable();
+    await withTransaction(async (client) => {
+      await client.query('DELETE FROM panel_issues WHERE panel_id = $1', [panel.id]);
+      for (const { issueKey, stance } of req.body.issues) {
+        await client.query(
+          'INSERT INTO panel_issues (panel_id, issue_key, stance) VALUES ($1, $2, $3)',
+          [panel.id, issueKey, stance],
+        );
+      }
+    });
+    res.json({ data: { issues: await loadIssues(panel.id) } });
   },
 );
 
