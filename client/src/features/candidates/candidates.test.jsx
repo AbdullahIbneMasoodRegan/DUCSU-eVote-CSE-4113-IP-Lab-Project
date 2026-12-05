@@ -58,13 +58,21 @@ describe('candidate list', () => {
     expect(screen.getByRole('heading', { name: /2\. General Secretary/ })).toBeInTheDocument();
   });
 
-  it('filters by post', async () => {
-    mockServer({ 'GET /api/me': err(401, 'UNAUTHENTICATED'), 'GET /api/candidates': ok(groups) });
+  it('sends the chosen post filter to the server and keeps the controls mounted', async () => {
+    const calls = mockServer({
+      'GET /api/me': err(401, 'UNAUTHENTICATED'),
+      'GET /api/candidates': ok(groups),
+      'GET /api/candidates?positionId=2': ok([groups[1]]),
+      'GET /api/candidates/filters': ok({ positions: POS, halls: ['Jagannath Hall'], panels: [{ id: 1, name: 'Ekota Panel' }] }),
+    });
     renderAt('/candidates');
     await screen.findByRole('link', { name: /Rahim/ });
-    fireEvent.change(screen.getByLabelText('Filter by post'), { target: { value: '2' } });
-    expect(screen.queryByRole('link', { name: /Rahim/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /2\. General Secretary/ })).toBeInTheDocument();
+    const select = await screen.findByLabelText('Post');
+    await waitFor(() => expect(within(select).getByRole('option', { name: /General Secretary/ })).toBeInTheDocument());
+    fireEvent.change(select, { target: { value: '2' } });
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Rahim/ })).not.toBeInTheDocument());
+    expect(calls.some((c) => c.key === 'GET /api/candidates?positionId=2')).toBe(true);
+    expect(screen.getByLabelText('Post')).toBe(select);
   });
 
   it('offers a retry when loading fails', async () => {

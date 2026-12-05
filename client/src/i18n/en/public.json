@@ -10,7 +10,10 @@
     "browseCandidates": "Meet the candidates",
     "browsePanels": "See the panels",
     "adminCta": "Election Commission or Observer? Log in here",
-    "electionLoadError": "Could not load the election details. Please try again."
+    "electionLoadError": "Could not load the election details. Please try again.",
+    "turnoutLink": "Live turnout",
+    "resultsLink": "Election results",
+    "transparencyLink": "How your vote stays secret"
   },
   "banner": {
     "noElection": "No election has been set up yet.",
@@ -23,5 +26,107 @@
     "ends": "Voting closes: {{time}}",
     "nominationNote": "Students can submit and edit nominations until voting opens.",
     "closedNote": "Results will be published by the Election Commission."
+  },
+  "turnout": {
+    "title": "Live turnout",
+    "intro": "How many registered students have voted so far. The numbers refresh every 10 seconds.",
+    "overall": "Overall turnout",
+    "line": "{{voted}} of {{registered}} registered voters have voted",
+    "byHall": "Turnout by hall",
+    "hall": "Hall",
+    "voted": "Voted",
+    "registered": "Registered",
+    "turnout": "Turnout",
+    "updated": "Last updated: {{time}}",
+    "refresh": "Refresh now",
+    "errorStale": "Could not refresh. Showing the last numbers received.",
+    "errorLoad": "Could not load the turnout. Please try again.",
+    "noVoters": "No registered voters yet.",
+    "secrecyNote": "Only the number of voters is shown here, never who they voted for. Candidate vote counts stay hidden until voting closes and the Election Commission publishes the results.",
+    "learnMore": "How your vote stays secret",
+    "progressLabel": "Overall turnout: {{percent}} percent",
+    "hallProgress": "{{hall}}: {{percent}} percent",
+    "status": {
+      "nomination": "Voting has not opened yet",
+      "open": "Voting is open",
+      "closed": "Voting has closed",
+      "published": "Results are published",
+      "draft": "The election is being prepared"
+    }
+  },
+  "results": {
+    "title": "Election results",
+    "intro": "Votes for every post, with winners marked.",
+    "notPublishedTitle": "Results are not published yet",
+    "notPublishedBody": "Candidate vote counts stay hidden until voting closes and the Election Commission publishes the results. You can follow how many students have voted on the live turnout page.",
+    "noResults": "No results are available yet.",
+    "loadError": "Could not load the results. Please try again.",
+    "retry": "Try again",
+    "published": "Published {{time}}",
+    "consistencyTitle": "Consistency check",
+    "consistencyLine": "Ballots: {{ballots}} · Receipts: {{receipts}} · Voters marked as voted: {{voters}}",
+    "consistent": "All three numbers match.",
+    "inconsistent": "These numbers do not match. The Election Commission should investigate before the results are relied on.",
+    "post": "Post {{order}}",
+    "seats_one": "{{count}} seat",
+    "seats_other": "{{count}} seats",
+    "votes": "Votes",
+    "winner": "Winner",
+    "candidate": "Candidate",
+    "panel": "Panel",
+    "independent": "Independent",
+    "noCandidates": "No votes were recorded for this post.",
+    "chartLabel": "Bar chart of votes for {{post}}",
+    "tableCaption": "Votes for {{post}}",
+    "tieResolved": "Tie: candidates were level on votes at the cutoff, and the Election Commission chose the winner.",
+    "tieOpen": "Tie: candidates are level on votes. The Election Commission has not resolved this tie yet.",
+    "tieBadge": "Tie",
+    "viewTurnout": "See live turnout"
+  },
+  "transparency": {
+    "title": "How your vote stays secret",
+    "intro": "DUCSU eVote is built so that nobody, including the Election Commission, can see how you voted. This page explains how, in plain language.",
+    "demoNote": "This is a university lab project and uses dummy data only.",
+    "s1": {
+      "title": "Your ballot is never linked to you",
+      "p1": "When you vote, the server saves your ballot as a separate record with a random identifier. It has no voter ID, no time and no serial number.",
+      "p2": "Your voter record only remembers a yes/no flag: \"has voted\". It never stores when you voted or what you chose, so the two cannot be matched up."
+    },
+    "s2": {
+      "title": "Your receipt proves your vote was counted",
+      "p1": "After voting you get a random receipt code. It is not connected to your name or to your ballot.",
+      "p2": "When voting closes, all receipt codes are published in alphabetical order. You can search for yours to confirm your vote is in the count, and nobody can tell whose code it is."
+    },
+    "s3": {
+      "title": "The verification photo",
+      "p1": "A photo is taken when you vote, only to settle disputes such as someone claiming a vote was cast in their name.",
+      "p2": "It is stored without a time, never linked to your ballot, and only the Election Commission can open it. Every time it is viewed, the view is recorded in the audit log. All photos are deleted after the dispute period."
+    },
+    "s4": {
+      "title": "Ballot encryption",
+      "p1": "The Election Commission can lock ballots with a key pair. Before voting opens, the key pair is created in the Election Commission's browser. Only the public key is uploaded to the server. The private key is downloaded as a file and kept offline.",
+      "p2": "The public key can only lock ballots, not open them. Each ballot is locked with a fresh AES-256-GCM key, and that key is itself locked with the public key using RSA-OAEP.",
+      "p3": "At counting time the Election Commission uploads the private key file. The server uses it only in memory to count the votes. The key and the opened ballots are never written to disk or to logs."
+    },
+    "s5": {
+      "title": "Why candidate counts are hidden until voting closes",
+      "p1": "Seeing a running tally can influence people who have not voted yet, and could pressure voters or officials. So nobody sees candidate counts while voting is open.",
+      "p2": "This is enforced by the server, not just the screen. Results are calculated only after the voting end time and are public only after the Election Commission publishes them. The live turnout page shows how many people voted, never who they voted for."
+    },
+    "s6": {
+      "title": "Checking the results",
+      "p1": "The results page shows a consistency check: the number of ballots, the number of receipts and the number of voters marked as voted must all be equal.",
+      "p2": "Administrative actions such as changing settings or publishing results are written to an audit log. Each entry includes a hash of the previous one, so a secretly edited entry is detected. Voting itself is never recorded in the audit log."
+    },
+    "s7": {
+      "title": "Open source",
+      "p1": "Anyone can read how this system works. The full source code is public on GitHub.",
+      "link": "View the source code on GitHub",
+      "newTab": "(opens in a new tab)"
+    },
+    "links": {
+      "turnout": "See live turnout",
+      "results": "See election results"
+    }
   }
 }

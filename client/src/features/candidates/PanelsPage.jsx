@@ -1,7 +1,7 @@
 // M3 — /panels and /panels/:id (FR-05 public side)
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Alert, Avatar, Badge, Button, Card, Loading, PageLayout } from '../../components/ui';
+import { Alert, Avatar, Badge, Button, ButtonLink, Card, Loading, PageLayout } from '../../components/ui';
 import { useFetch } from '../../components/ui/useFetch.js';
 import { positionName } from './format.js';
 
@@ -27,7 +27,9 @@ export function PanelsPage() {
     );
   }
   return (
-    <PageLayout title={t('panels.title')} subtitle={t('panels.intro')} back={{ to: '/candidates', label: t('profile.back') }}>
+    <PageLayout title={t('panels.title')} subtitle={t('panels.intro')} back={{ to: '/candidates', label: t('profile.back') }}
+      actions={data.length >= 2 ? <ButtonLink to="/panels/compare" variant="secondary">{t('compare.link')}</ButtonLink> : null}
+    >
       {data.length === 0 && <Alert tone="info">{t('panels.empty')}</Alert>}
       <ul className="grid gap-3 sm:grid-cols-2">
         {data.map((p) => (
@@ -69,6 +71,21 @@ export function PanelDetailPage() {
             <h2 className="font-semibold text-slate-900">{t('panels.manifesto')}</h2>
             <p className="mt-1 whitespace-pre-line break-words text-slate-800">{p.manifesto}</p>
           </div>
+        )}
+      </Card>
+      <Card className="mb-5">
+        <h2 className="font-semibold text-slate-900">{t('panels2.issuesHeading')}</h2>
+        {(p.issues ?? []).length === 0 ? (
+          <p className="mt-1 text-sm text-slate-700">{t('panels2.noIssues')}</p>
+        ) : (
+          <dl className="mt-2 space-y-3">
+            {p.issues.map((i) => (
+              <div key={i.issueKey}>
+                <dt className="text-sm font-semibold text-slate-900">{t(`issues.${i.issueKey}`)}</dt>
+                <dd className="whitespace-pre-line break-words text-slate-800">{i.stance}</dd>
+              </div>
+            ))}
+          </dl>
         )}
       </Card>
       <h2 className="mb-2 text-lg font-bold text-slate-900">{t('panels.members')}</h2>
