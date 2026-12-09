@@ -47,6 +47,7 @@
     "voted": "Voted",
     "notVoted": "Not yet",
     "toggleEligibility": "Change Eligibility",
+    "viewPhoto": "View Photo",
     "modalTitle": "Import Voters from CSV",
     "modalHelp": "Paste CSV data or specify lines formatted as: reg_no, name, email, hall, department",
     "uploadPlaceholder": "2021-415-001,Student Name,student@ducsu-evote.test,Salimullah Muslim Hall,CSE",

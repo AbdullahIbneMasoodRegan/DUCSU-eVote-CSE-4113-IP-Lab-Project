@@ -21,6 +21,7 @@ import TurnoutPage from '../features/public/TurnoutPage.jsx'; // M3
 import TransparencyPage from '../features/public/TransparencyPage.jsx'; // M3
 import NominationPage from '../features/candidates/NominationPage.jsx'; // M3
 import VotingFlow from '../features/voting/VotingFlow.jsx'; // M4
+import DisputePhotoPage from '../features/voting/DisputePhotoPage.jsx'; // M4
 import ReceiptPage from '../features/receipts/ReceiptPage.jsx'; // M4
 import PublicReceiptsPage from '../features/receipts/PublicReceiptsPage.jsx'; // M4
 
@@ -124,6 +125,16 @@ export function AppRoutes() {
           element={
             <RequireRole roles={['ec']}>
               <NotificationsPage />
+            </RequireRole>
+          }
+        />
+
+        {/* M4 — EC dispute photo viewer (listed before admin/* so it wins) */}
+        <Route
+          path="admin/photos/:voterId"
+          element={
+            <RequireRole roles={['ec']}>
+              <DisputePhotoPage />
             </RequireRole>
           }
         />

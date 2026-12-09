@@ -144,4 +144,12 @@ describe('what a successful vote reveals to the caller', () => {
     const { rows } = await query('SELECT * FROM voter_photos WHERE voter_id = $1', [voter.id]);
     expect(Object.keys(rows[0]).sort()).toEqual(['data', 'id', 'mime', 'voter_id']);
   });
+
+  it('never writes an audit log entry when a voter casts a vote (secrecy rule 8)', async () => {
+    const setup = await setupVoting();
+    const { ag } = await voterAgent();
+    await (await castVote(ag, [{ positionId: setup.vp, candidateIds: [setup.c.vpA] }])).expect(201);
+    const { rows } = await query('SELECT * FROM audit_log');
+    expect(rows).toEqual([]);
+  });
 });

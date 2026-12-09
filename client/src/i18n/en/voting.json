@@ -18,6 +18,7 @@
     "once": "You can vote only once. After you submit, your choices cannot be changed.",
     "secretTitle": "Your vote is secret",
     "secret": "Nothing links your name to your choices. Your selections stay in this page only and are never saved on your device.",
+    "countsHidden": "Candidate vote counts stay hidden until voting closes so running tallies cannot influence anyone.",
     "photoTitle": "A photo will be taken",
     "photo": "At the end you will take a photo with your camera. It lets the Election Commission settle a dispute if one is raised. It is not linked to your choices, only the Election Commission can see it, and it is deleted after the dispute period.",
     "start": "Start voting"
@@ -122,5 +123,17 @@
     "notClosed": "Receipts are published after voting closes.",
     "loadError": "The receipts could not be loaded. Please try again.",
     "listLabel": "Receipt codes, in alphabetical order"
+  },
+  "dispute": {
+    "title": "Voter verification photo",
+    "voterLabel": "Voter ID #{{id}}",
+    "auditNotice": "Every view of this photo is recorded in the audit log.",
+    "loading": "Loading verification photo…",
+    "photoAlt": "Verification photo for voter #{{id}}",
+    "privacyNote": "This photo is not linked to any ballot and is deleted automatically after the dispute period ends.",
+    "notFound": "No verification photo is stored for this voter. Either they have not voted, or photos have already been deleted after the dispute period.",
+    "invalidVoter": "Invalid voter ID.",
+    "loadError": "Could not load the verification photo. Please try again.",
+    "backAdmin": "Back to EC dashboard"
   }
 }
