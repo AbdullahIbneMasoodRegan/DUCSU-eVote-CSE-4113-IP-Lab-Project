@@ -48,7 +48,7 @@ const schema = z.object({
   REMINDER_HOURS_BEFORE_CLOSE: int(3),
 
   // Bulk emails (voting open, reminder, results) go out in batches to stay
-  // inside the free email plan (Brevo: 300 a day).
+  // inside the free email quota (Gmail: about 100 a day).
   NOTIFY_BATCH_SIZE: int(50),
   NOTIFY_INTERVAL_SECONDS: int(60),
   // Off by default outside production, so a laptop sharing the database with
@@ -60,13 +60,16 @@ const schema = z.object({
     .optional()
     .transform((v) => (v?.trim() || 'http://localhost:5173').replace(/\/+$/, '')),
 
-  MAIL_TRANSPORT: z.enum(['console', 'smtp', 'brevo', 'memory']).optional(),
+  MAIL_TRANSPORT: z.enum(['console', 'smtp', 'gscript', 'memory']).optional(),
   // Empty values (e.g. a blank field on Render) fall back to the default.
   MAIL_FROM: z
     .string()
     .optional()
     .transform((v) => v?.trim() || 'DUCSU eVote <no-reply@ducsu-evote.local>'),
-  BREVO_API_KEY: z.string().optional(),
+  // gscript: the Google Apps Script web app that sends through the project Gmail
+  // account (server/scripts/gmail-relay.gs), and the shared secret it checks.
+  GSCRIPT_URL: z.string().optional(),
+  GSCRIPT_SECRET: z.string().optional(),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: int(587),
   SMTP_USER: z.string().optional(),
@@ -102,10 +105,15 @@ export function loadConfig(env = process.env) {
     throw new Error('OTP_SECRET must be changed in production');
   }
   const from = parseAddress(e.MAIL_FROM);
-  if (e.MAIL_TRANSPORT === 'brevo') {
-    if (!e.BREVO_API_KEY?.trim()) throw new Error('BREVO_API_KEY is required when MAIL_TRANSPORT=brevo');
-    if (!from) {
-      throw new Error('MAIL_FROM must be like "DUCSU eVote <you@gmail.com>" when MAIL_TRANSPORT=brevo');
+  const gscript = { url: e.GSCRIPT_URL?.trim(), secret: e.GSCRIPT_SECRET?.trim() };
+  if (e.MAIL_TRANSPORT === 'gscript') {
+    if (!/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec$/.test(gscript.url ?? '')) {
+      throw new Error(
+        'GSCRIPT_URL must be the web app URL of the Gmail relay (https://script.google.com/macros/s/.../exec)',
+      );
+    }
+    if ((gscript.secret ?? '').length < 16) {
+      throw new Error('GSCRIPT_SECRET must be at least 16 characters when MAIL_TRANSPORT=gscript');
     }
   }
 
@@ -148,7 +156,7 @@ export function loadConfig(env = process.env) {
       from: e.MAIL_FROM,
       fromAddress: from, // { name, email } parsed from MAIL_FROM
       smtp: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS },
-      brevo: { apiKey: e.BREVO_API_KEY?.trim() },
+      gscript,
     },
     devUserHeader: isDev && e.DEV_USER_HEADER,
     logLevel: e.LOG_LEVEL ?? (e.NODE_ENV === 'test' ? 'silent' : 'info'),

@@ -28,12 +28,14 @@ services:
         generateValue: true
       # Set in the dashboard (sync: false, so a Blueprint sync never resets it):
       #   console = OTP emails are printed to the Render log
-      #   brevo   = real email; also fill BREVO_API_KEY and MAIL_FROM (a sender
-      #             verified in Brevo). Brevo uses HTTPS, so it works even where
-      #             outgoing SMTP ports are blocked.
+      #   gscript = real email from the project Gmail through the Google Apps
+      #             Script relay (HTTPS, so Render free does not block it); also
+      #             fill GSCRIPT_URL and GSCRIPT_SECRET (docs/operations.md).
       - key: MAIL_TRANSPORT
         sync: false
-      - key: BREVO_API_KEY
+      - key: GSCRIPT_URL
+        sync: false
+      - key: GSCRIPT_SECRET
         sync: false
       - key: MAIL_FROM
         sync: false

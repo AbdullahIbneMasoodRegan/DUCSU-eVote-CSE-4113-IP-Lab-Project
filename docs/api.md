@@ -163,9 +163,10 @@ voter with a nomination.
 `notify.send({ to, template, data, lang })`. Templates live in `server/src/modules/notify/templates.js`
 (`otp` now; `votingOpen`, `reminder`, `resultsPublished` in Phase 2). Ask M1 to add a template.
 Transports (`MAIL_TRANSPORT`): `console` (dev: printed to the server log), `memory` (tests, read
-`notify.outbox`), `brevo` (real email over Brevo's HTTPS API; needs `BREVO_API_KEY` and a verified
-`MAIL_FROM`), `smtp` (real email over any SMTP server). The server refuses to start if `brevo` is chosen
-without a key or a valid sender. A failed send is logged; the OTP endpoint still answers neutrally.
+`notify.outbox`), `gscript` (real email from the project Gmail account through the Google Apps Script
+relay `server/scripts/gmail-relay.gs`, over HTTPS; needs `GSCRIPT_URL` and `GSCRIPT_SECRET`), `smtp`
+(real email over any SMTP server; blocked on Render free). The server refuses to start if `gscript` is
+chosen without a valid relay URL and secret. A failed send is logged; the OTP endpoint still answers neutrally.
 
 ### Rate limits (NFR-05)
 
@@ -244,7 +245,7 @@ padded to the same size, so ciphertext length reveals nothing. Format: `v1.<key>
 Progress of the three election emails for the current election:
 
 ```json
-{ "data": { "electionId": 1, "transport": "brevo", "batchSize": 50, "intervalSeconds": 60, "enabled": true,
+{ "data": { "electionId": 1, "transport": "gscript", "batchSize": 50, "intervalSeconds": 60, "enabled": true,
   "recipients": { "all": 202, "notVoted": 150 },
   "campaigns": [ { "kind": "votingOpen", "dueAt": "…", "state": "finished", "sent": 2, "failed": 0,
                    "skipped": 200, "startedAt": "…", "finishedAt": "…" } ] } }
