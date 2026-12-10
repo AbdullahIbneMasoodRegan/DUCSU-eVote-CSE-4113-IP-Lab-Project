@@ -121,16 +121,17 @@ describe('election email campaigns', () => {
     await createElection({ startsInDays: -0.1, lengthDays: 2 });
     await createVoter({ email: 'real@example.org' });
     await createVoter({ email: 'dummy@ducsu.test' });
-    config.mail.transport = 'brevo';
-    config.mail.brevo = { apiKey: 'k' };
-    config.mail.fromAddress = { name: 'DUCSU eVote', email: 'ec@example.org' };
-    const fetchMock = vi.fn(async () => new Response('{"message":"quota"}', { status: 402 }));
+    config.mail.transport = 'gscript';
+    config.mail.gscript = { url: 'https://script.google.com/macros/s/x/exec', secret: 's'.repeat(16) };
+    const fetchMock = vi.fn(
+      async () => new Response('{"ok":false,"error":"Service invoked too many times"}', { status: 200 }),
+    );
     vi.stubGlobal('fetch', fetchMock);
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
     const r = await tick();
     expect(r).toMatchObject({ kind: 'votingOpen', failed: 1, skipped: 1, sent: 0 });
-    expect(fetchMock).toHaveBeenCalledTimes(1); // the .test address never reached Brevo
+    expect(fetchMock).toHaveBeenCalledTimes(1); // the .test address never reached Gmail
   });
 });
 

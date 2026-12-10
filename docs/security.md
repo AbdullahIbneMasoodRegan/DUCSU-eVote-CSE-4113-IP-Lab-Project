@@ -57,10 +57,12 @@ test exists and passes in CI.
 
 ## Secrets and operations
 
-- [x] **Secrets only in environment variables** (`DATABASE_URL`, `OTP_SECRET`, `BREVO_API_KEY`, seed
+- [x] **Secrets only in environment variables** (`DATABASE_URL`, `OTP_SECRET`, `GSCRIPT_SECRET`, seed
       passwords). `.env` is git-ignored; `render.yaml` marks them `sync: false`. Production refuses to start
       with the example `OTP_SECRET`.
-- [x] **Least-privilege email key:** the Brevo API key is restricted to transactional email only.
+- [x] **Locked-down email relay:** the Gmail relay (`server/scripts/gmail-relay.gs`) only sends when the
+      request carries `GSCRIPT_SECRET`, and only to one plain address per request, so it cannot be used to
+      mail lists. Test: `tests/notify/notify.test.js`.
 - [x] **Audit log** for every admin action, hash-chained (M2).
 - [x] **Backups:** `npm run backup` / `npm run restore` (JSON, or `pg_dump` when installed); backups are
       git-ignored because they hold voter emails. Test: `tests/core/backup.test.js`. Procedure:
@@ -73,7 +75,7 @@ test exists and passes in CI.
 
 ## If something goes wrong
 
-1. Rotate the leaked secret on Render (and Brevo/Neon), then redeploy. Rotating `OTP_SECRET` only
+1. Rotate the leaked secret on Render (and the relay's `SECRET` script property, Neon), then redeploy. Rotating `OTP_SECRET` only
    invalidates codes that are currently active.
 2. Delete all sessions to force everyone to log in again: `DELETE FROM sessions;`
 3. Check the audit log and its integrity check for admin actions around the time of the incident.

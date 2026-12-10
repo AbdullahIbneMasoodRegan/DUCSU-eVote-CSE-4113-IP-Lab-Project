@@ -35,7 +35,7 @@ const EC = { type: 'admin', id: 1, role: 'ec', name: 'EC' };
 
 const campaigns = {
   electionId: 1,
-  transport: 'brevo',
+  transport: 'gscript',
   batchSize: 50,
   intervalSeconds: 60,
   enabled: true,

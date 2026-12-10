@@ -22,9 +22,9 @@ Owner: M1.
 - **Emails go out by themselves** (`/admin/notifications` shows progress): "voting is open" to everyone
   when it starts, and a reminder to voters who have not voted, 3 hours before it closes (EC setting).
   They are sent 50 at a time, once a minute (`NOTIFY_BATCH_SIZE`, `NOTIFY_INTERVAL_SECONDS`).
-- **Brevo's free plan allows 300 emails a day.** With more voters than that, either spread the campaigns
-  over days, raise the plan for the election, or lower the batch size so the remainder goes the next day.
-  Seeded voters (`@ducsu-evote.test`) are skipped and do not count.
+- **Gmail allows about 100 emails a day** from a free account (login codes included). With more voters
+  than that, keep `NOTIFY_ENABLED=false` and rely on login codes, or lower the batch size so the remainder
+  goes the next day. Seeded voters (`@ducsu-evote.test`) are skipped and do not count.
 - Observers watch `/observer`.
 
 ## After voting closes
@@ -32,6 +32,29 @@ Owner: M1.
 1. **Back up again** (`npm run backup`).
 2. EC calculates results (M2), uploading the private key file at counting time; it is used in memory only.
 3. EC publishes. The "results published" email goes to everyone automatically.
+
+## Email setup (Gmail relay)
+
+Real email goes out from the project Gmail account, **ducsu.evote@gmail.com**, through a small Google Apps
+Script web app (`server/scripts/gmail-relay.gs`). It uses HTTPS, so it works on Render's free plan,
+which blocks SMTP. Free Gmail allows about 100 emails a day.
+
+1. Sign in to **script.google.com** as ducsu.evote@gmail.com → **New project**, name it `DUCSU eVote mail`.
+2. Replace the editor contents with `server/scripts/gmail-relay.gs` and save.
+3. **Project settings** (gear) → **Script properties** → add `SECRET` = a long random string, for example
+   from `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`.
+4. Back in the editor, choose `authorize` → **Run**, and allow "Send email as you" (Google warns that the
+   app is unverified: **Advanced** → **Go to DUCSU eVote mail**).
+5. **Deploy** → **New deployment** → type **Web app**; *Execute as:* **Me**; *Who has access:* **Anyone** →
+   **Deploy**. Copy the **Web app URL** (ends in `/exec`). Opening it in a browser shows
+   `{"ok":true,...}`.
+6. On Render (and in your local `.env`): `MAIL_TRANSPORT=gscript`, `GSCRIPT_URL=<the URL>`,
+   `GSCRIPT_SECRET=<the same secret>`, `MAIL_FROM="DUCSU eVote <ducsu.evote@gmail.com>"` (only the name
+   is used; Gmail always sends from the account).
+
+The secret stops anyone else from using the relay to send mail; it only ever sends one email to one
+address. After changing the script, **Deploy → Manage deployments → Edit → Version: New version**, or the
+URL keeps running the old code. To revoke it, archive the deployment or change `SECRET`.
 
 ## Restore
 
@@ -50,6 +73,7 @@ restores with `pg_restore --clean --no-owner -d "<DATABASE_URL>" <file>`.
 | --- | --- | --- |
 | `APP_URL` | `http://localhost:5173` | Site address used in email links. **Set it on Render.** |
 | `NOTIFY_ENABLED` | `true` in production, otherwise `false` | Runs the election email job. Keep it off on laptops that share the database with staging. |
+| `MAIL_TRANSPORT` / `GSCRIPT_URL` / `GSCRIPT_SECRET` | `console` locally | Real email through the Gmail relay (see "Email setup"). |
 | `NOTIFY_BATCH_SIZE` / `NOTIFY_INTERVAL_SECONDS` | 50 / 60 | Email batch size and pause. |
 | `REMINDER_HOURS_BEFORE_CLOSE` | 3 | Default for the EC setting. |
 | `RATE_LIMIT_*` | see `.env.example` | Defaults for the EC rate-limit settings. |
