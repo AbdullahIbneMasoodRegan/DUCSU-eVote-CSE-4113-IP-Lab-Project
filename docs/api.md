@@ -650,7 +650,7 @@ Returns the active election's positions and approved candidates in order. Only a
 
 ### `POST /api/vote` — Voter / Candidate (FR-10, FR-11, FR-19)
 
-Casts the voter's encrypted choices along with a live camera JPEG photo in a single atomic transaction. Returns a cryptographic receipt code.
+Casts the voter's choices along with a live camera JPEG photo in a single atomic transaction (`SELECT ... FOR UPDATE` on `voters`). When `elections.public_key` is set (Phase 2), choices are hybrid-encrypted via `crypto.encryptBallot()` and stored in `ballots.encrypted_choices` with **no** rows written to `ballot_choices`. The photo is re-encoded server-side with `sharp` (JPEG, EXIF stripped). Returns a cryptographic receipt code.
 
 ```http
 Content-Type: multipart/form-data
@@ -666,6 +666,17 @@ photo: <binary image/jpeg data>
   }
 }
 ```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `TOO_MANY_SELECTIONS` | Selection count exceeds a position's `maxSelections` |
+| 400 | `INVALID_CHOICES` | Unknown position/candidate, duplicate candidate/post, or unapproved candidate |
+| 400 | `PHOTO_REQUIRED` | Missing `photo` file |
+| 400 | `INVALID_PHOTO` | Uploaded file is not a valid JPEG or PNG |
+| 403 | `NOT_ELIGIBLE` | Voter is not eligible |
+| 409 | `ALREADY_VOTED` | Voter has already cast a ballot |
+| 409 | `VOTING_NOT_OPEN` / `VOTING_CLOSED` | Election clock is outside `[startsAt, endsAt)` |
+| 413 | `PHOTO_TOO_LARGE` | Photo exceeds 2 MB |
 
 ### `GET /api/receipts?q=` — Public (FR-12)
 
@@ -696,4 +707,4 @@ Checks if a specific receipt code exists in the database.
 
 ### `GET /api/admin/photos/:voterId` — EC only (FR-19)
 
-Dispute viewer: retrieves a voter's verification photo. Access is strictly audited. Returns `image/jpeg`.
+Dispute viewer: retrieves a voter's verification photo (also shown in the EC UI at `/admin/photos/:voterId`, linked from the EC voter list). Every view calls `audit.record(req, 'PHOTO_VIEWED', voterId)`. Returns `image/jpeg` (`Cache-Control: no-store`), or `404 PHOTO_NOT_FOUND` if no photo exists or photos were purged after `dispute_period_ends_at`.

@@ -7,6 +7,7 @@
 //   * never log choices, photos or receipt codes.
 import { query, withTransaction } from '../../core/db.js';
 import { badRequest, conflict, forbidden, notFound } from '../../core/errors.js';
+import crypto from '../crypto/index.js';
 import { getCurrent } from '../election/index.js';
 import { generateReceiptCode } from './receipt.js';
 
@@ -165,7 +166,7 @@ async function insertReceipt(client, electionId) {
  *   1. lock the voter row (SELECT ... FOR UPDATE) so concurrent requests queue up
  *   2. eligible? not voted? election open?
  *   3. validate the choices against positions, maximums and approved candidates
- *   4. insert the ballot (random UUID) and its choices
+ *   4. insert the ballot (random UUID): encrypted_choices (when public_key is set) or ballot_choices
  *   5. insert the verification photo
  *   6. voters.has_voted = true
  *   7. insert the receipt
@@ -186,18 +187,28 @@ export async function castVote({ voterId, choices, photo }) {
     assertVotingOpen(election);
 
     const flat = await validateChoices(client, election.id, choices);
+    const publicKey = election.publicKey ?? (await crypto.getPublicKey(election.id, client));
 
-    const { rows: ballot } = await client.query(
-      'INSERT INTO ballots (election_id) VALUES ($1) RETURNING id',
-      [election.id],
-    );
-    if (flat.length > 0) {
+    if (publicKey) {
+      // Phase 2 (FR-11): store only the fixed-size hybrid ciphertext; never write plaintext ballot_choices.
+      const encryptedChoices = crypto.encryptBallot(flat, publicKey);
       await client.query(
-        `INSERT INTO ballot_choices (ballot_id, position_id, candidate_id)
-         SELECT $1, t.position_id, t.candidate_id
-           FROM unnest($2::int[], $3::int[]) AS t(position_id, candidate_id)`,
-        [ballot[0].id, flat.map((c) => c.positionId), flat.map((c) => c.candidateId)],
+        'INSERT INTO ballots (election_id, encrypted_choices) VALUES ($1, $2)',
+        [election.id, encryptedChoices],
       );
+    } else {
+      const { rows: ballot } = await client.query(
+        'INSERT INTO ballots (election_id) VALUES ($1) RETURNING id',
+        [election.id],
+      );
+      if (flat.length > 0) {
+        await client.query(
+          `INSERT INTO ballot_choices (ballot_id, position_id, candidate_id)
+           SELECT $1, t.position_id, t.candidate_id
+             FROM unnest($2::int[], $3::int[]) AS t(position_id, candidate_id)`,
+          [ballot[0].id, flat.map((c) => c.positionId), flat.map((c) => c.candidateId)],
+        );
+      }
     }
 
     await client.query('INSERT INTO voter_photos (voter_id, mime, data) VALUES ($1, $2, $3)', [

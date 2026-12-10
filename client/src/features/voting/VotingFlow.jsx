@@ -112,6 +112,7 @@ export default function VotingFlow() {
           <div>
             <h2 className="font-bold text-slate-900">{t('intro.secretTitle')}</h2>
             <p className="text-slate-700">{t('intro.secret')}</p>
+            <p className="mt-1 text-sm text-slate-700">{t('intro.countsHidden')}</p>
           </div>
           <div>
             <h2 className="font-bold text-slate-900">{t('intro.photoTitle')}</h2>

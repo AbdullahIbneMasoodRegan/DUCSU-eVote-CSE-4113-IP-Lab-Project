@@ -47,6 +47,7 @@
     "voted": "ভোট সম্পন্ন",
     "notVoted": "ভোট বাকি",
     "toggleEligibility": "যোগ্যতা পরিবর্তন",
+    "viewPhoto": "ছবি দেখুন",
     "modalTitle": "CSV থেকে ভোটার তালিকা আমদানি",
     "modalHelp": "CSV ফরম্যাটে লাইন যুক্ত করুন: reg_no, name, email, hall, department",
     "uploadPlaceholder": "2021-415-001,শিক্ষার্থীর নাম,student@ducsu-evote.test,সলিমুল্লাহ মুসলিম হল,সিএসই",

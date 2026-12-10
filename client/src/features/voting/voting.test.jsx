@@ -420,3 +420,88 @@ describe('public receipt list (FR-12)', () => {
     expect(await screen.findByText('No receipt matches your search.')).toBeInTheDocument();
   });
 });
+
+describe('EC dispute photo viewer (FR-19)', () => {
+  const ecUser = { type: 'admin', id: 1, role: 'ec', name: 'EC Commissioner' };
+
+  it('shows the verification photo and audit notice to EC only', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:dispute-photo');
+    URL.revokeObjectURL = vi.fn();
+    const calls = mockServer({
+      'GET /api/me': ok({ user: ecUser }),
+      'GET /api/admin/photos/10': () =>
+        Promise.resolve(new Response(new Blob(['jpeg-bytes'], { type: 'image/jpeg' }), { status: 200 })),
+    });
+
+    renderAt('/admin/photos/10');
+    const img = await screen.findByAltText('Verification photo for voter #10');
+    expect(img).toHaveAttribute('src', 'blob:dispute-photo');
+    expect(screen.getByText('Every view of this photo is recorded in the audit log.')).toBeInTheDocument();
+    expect(calls.some((c) => c.key === 'GET /api/admin/photos/10')).toBe(true);
+  });
+
+  it('explains when no photo is stored or photos were deleted after the dispute period', async () => {
+    mockServer({
+      'GET /api/me': ok({ user: ecUser }),
+      'GET /api/admin/photos/10': err(404, 'PHOTO_NOT_FOUND'),
+    });
+
+    renderAt('/admin/photos/10');
+    expect(await screen.findByText(/No verification photo is stored for this voter/)).toBeInTheDocument();
+  });
+
+  it('rejects an invalid voter ID without hitting the API', async () => {
+    const calls = mockServer({ 'GET /api/me': ok({ user: ecUser }) });
+    renderAt('/admin/photos/not-a-number');
+    expect(await screen.findByText('Invalid voter ID.')).toBeInTheDocument();
+    expect(calls.some((c) => c.key.includes('/api/admin/photos/'))).toBe(false);
+  });
+
+  it('blocks non-EC roles from viewing voter photos', async () => {
+    const calls = mockServer({ 'GET /api/me': ok({ user: voter }) });
+    renderAt('/admin/photos/10');
+    expect(await screen.findByText('Access denied')).toBeInTheDocument();
+    expect(calls.some((c) => c.key.includes('/api/admin/photos/'))).toBe(false);
+  });
+
+  it('links to the dispute photo viewer from the EC voter list only for voters who voted', async () => {
+    mockServer({
+      'GET /api/me': ok({ user: ecUser }),
+      'GET /api/admin/elections/current': ok(null),
+      'GET /api/admin/positions': ok([]),
+      'GET /api/admin/voters?limit=50&offset=0': ok({
+        voters: [
+          {
+            id: 10,
+            regNo: '2021-415-010',
+            name: 'Voted Student',
+            email: 'voted@ducsu.test',
+            hall: 'Ruqayyah Hall',
+            department: 'CSE',
+            eligible: true,
+            hasVoted: true,
+          },
+          {
+            id: 11,
+            regNo: '2021-415-011',
+            name: 'Pending Student',
+            email: 'pending@ducsu.test',
+            hall: 'Ruqayyah Hall',
+            department: 'CSE',
+            eligible: true,
+            hasVoted: false,
+          },
+        ],
+        total: 2,
+      }),
+    });
+
+    renderAt('/admin');
+    fireEvent.click(await screen.findByText('Voter Management'));
+    expect(await screen.findByText('Voted Student')).toBeInTheDocument();
+
+    const links = screen.getAllByRole('link', { name: 'View Photo' });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', '/admin/photos/10');
+  });
+});

@@ -1,5 +1,6 @@
 // M2 — Voter Management & CSV Import Tab (FR-04).
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../app/api.js';
 
@@ -268,12 +269,22 @@ export default function VoterTab() {
                     </span>
                   </td>
                   <td className="px-3 py-2 text-right">
-                    <button
-                      onClick={() => handleToggleEligibility(v)}
-                      className="text-xs font-medium text-brand-700 hover:text-brand-900 underline"
-                    >
-                      {t('voters.toggleEligibility')}
-                    </button>
+                    <div className="flex justify-end gap-3">
+                      {v.hasVoted && (
+                        <Link
+                          to={`/admin/photos/${v.id}`}
+                          className="text-xs font-medium text-brand-700 hover:text-brand-900 underline"
+                        >
+                          {t('voters.viewPhoto')}
+                        </Link>
+                      )}
+                      <button
+                        onClick={() => handleToggleEligibility(v)}
+                        className="text-xs font-medium text-brand-700 hover:text-brand-900 underline"
+                      >
+                        {t('voters.toggleEligibility')}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
