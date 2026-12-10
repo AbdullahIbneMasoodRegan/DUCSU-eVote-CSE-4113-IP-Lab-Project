@@ -39,7 +39,12 @@
       "voterCta": "Log in to vote",
       "adminCta": "Election Commission or Observer? Log in here"
     },
-    "voter": { "title": "Welcome, {{name}}", "body": "The ballot will appear here when voting opens." },
+    "voter": {
+      "title": "Welcome, {{name}}",
+      "body": "Voting is done in a few steps: choose a candidate for each post, review, take a photo, and get your receipt.",
+      "voteCta": "Go to the ballot",
+      "receiptCta": "Check a receipt"
+    },
     "admin": { "title": "Election Commission dashboard" },
     "observer": { "title": "Observer dashboard" }
   }

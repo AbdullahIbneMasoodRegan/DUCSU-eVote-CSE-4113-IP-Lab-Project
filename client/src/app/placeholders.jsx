@@ -48,10 +48,29 @@ function RolePage({ title }) {
   );
 }
 
+// Voter home: the way into the ballot (M4) and the public receipt check.
 export function VoterPlaceholder() {
   const { t } = useTranslation('common');
   const { user } = useAuth();
-  return <RolePage title={t('placeholder.voter.title', { name: user?.name ?? '' })} />;
+  return (
+    <Card>
+      <h1 className="text-xl font-bold text-brand-800">
+        {t('placeholder.voter.title', { name: user?.name ?? '' })}
+      </h1>
+      <p className="mt-4 text-slate-700">{t('placeholder.voter.body')}</p>
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Link
+          to="/voter/vote"
+          className="rounded-md bg-brand-700 px-4 py-3 text-center font-semibold text-white hover:bg-brand-800"
+        >
+          {t('placeholder.voter.voteCta')}
+        </Link>
+        <Link to="/receipts" className="text-center text-sm text-brand-700 underline">
+          {t('placeholder.voter.receiptCta')}
+        </Link>
+      </div>
+    </Card>
+  );
 }
 
 export function AdminPlaceholder() {
