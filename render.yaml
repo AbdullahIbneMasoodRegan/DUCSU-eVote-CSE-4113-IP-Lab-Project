@@ -42,9 +42,11 @@ services:
       # Links in emails point here (FR-17).
       - key: APP_URL
         value: https://ducsu-evote-staging.onrender.com
-      # Election emails (voting open, reminder, results) are sent by this server.
+      # Election emails (voting open, reminder, results) sent by this server.
+      # Set in the dashboard (true/false); sync: false so a Blueprint sync never
+      # turns bulk email back on. Free Gmail allows about 100 emails a day.
       - key: NOTIFY_ENABLED
-        value: 'true'
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
